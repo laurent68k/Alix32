@@ -22,8 +22,8 @@
 #define RAMSTART    0x0000
 #define RAMSIZE     0x8000      //  32Kb
 
-#define ACIA        0xA000		//	only 2 registers
-#define PIA         0xA004		//	only 4 registers
+#define ACIA        0xBC00		//	only 2 registers
+#define PIA         0xBC20		//	only 4 registers
 
 #define ROMSTART    0xC000
 #define ROMSIZE     0x4000      //  16 Kb
@@ -44,11 +44,8 @@
         [self->addressDecoder addCircuit: [[[EK6821 alloc] 		initWithDelegate:PIA delegate:self irq:@"IRQ"] autorelease]];
 
         //  ROM with FAVARD Monitor
-        //[self->addressDecoder addCircuit: [[[EKRom8bits alloc] 	initWithSizeAndContent:ROMSTART size:ROMSIZE content:@"EK6809Monitor"] autorelease]];
-        
-        //  ROM with ExBasRom Monitor
-        [self->addressDecoder addCircuit: [[[EKRom8bits alloc]     initWithSizeAndContent:ROMSTART size:ROMSIZE content:@"CocoBasic"] autorelease]];
-        
+        [self->addressDecoder addCircuit: [[[EKRom8bits alloc] 	initWithSizeAndContent:ROMSTART size:ROMSIZE content:@"Alix-Mon"] autorelease]];
+
         
         //[self->addressDecoder addCircuit: [[[EKRom8bits alloc] 	initWithSizeAndContent:0x8000 size:16384 content:@"EKApp0001"] autorelease]];
         

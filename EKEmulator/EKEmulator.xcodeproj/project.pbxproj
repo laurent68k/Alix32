@@ -33,6 +33,7 @@
 		4DD78864160392E1009894CB /* EKInterrupts.m in Sources */ = {isa = PBXBuildFile; fileRef = 4DD78863160392E1009894CB /* EKInterrupts.m */; };
 		4DD9867116F3A3A70034FE2A /* EK6809Monitor.bin in Resources */ = {isa = PBXBuildFile; fileRef = 4DD9867016F3A3A70034FE2A /* EK6809Monitor.bin */; };
 		4DDAD6231669367C00764C1B /* EKApp0001.bin in Resources */ = {isa = PBXBuildFile; fileRef = 4DDAD6211669367C00764C1B /* EKApp0001.bin */; };
+		4DFD07DC30BC1A4600FBD197 /* Alix-Mon.bin in Resources */ = {isa = PBXBuildFile; fileRef = 4DFD07DB30BC1A4600FBD197 /* Alix-Mon.bin */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -86,6 +87,7 @@
 		4DD78863160392E1009894CB /* EKInterrupts.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = EKInterrupts.m; sourceTree = "<group>"; };
 		4DD9867016F3A3A70034FE2A /* EK6809Monitor.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = EK6809Monitor.bin; sourceTree = "<group>"; };
 		4DDAD6211669367C00764C1B /* EKApp0001.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = EKApp0001.bin; sourceTree = "<group>"; };
+		4DFD07DB30BC1A4600FBD197 /* Alix-Mon.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = "Alix-Mon.bin"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -240,6 +242,7 @@
 				4D469E3A2E3140EC00DAB77D /* CocoBasic.bin */,
 				4DD9867016F3A3A70034FE2A /* EK6809Monitor.bin */,
 				4DDAD6211669367C00764C1B /* EKApp0001.bin */,
+				4DFD07DB30BC1A4600FBD197 /* Alix-Mon.bin */,
 			);
 			name = Monitors;
 			sourceTree = "<group>";
@@ -302,6 +305,7 @@
 				4D469E3B2E3140EC00DAB77D /* CocoBasic.bin in Resources */,
 				4DC5292D15F3387B00EFA520 /* MainMenu.xib in Resources */,
 				4DC0B1041637110000672171 /* MemoryInspector.xib in Resources */,
+				4DFD07DC30BC1A4600FBD197 /* Alix-Mon.bin in Resources */,
 				4DD22B21165EA71600F3897B /* CPU6809.xib in Resources */,
 				4DDAD6231669367C00764C1B /* EKApp0001.bin in Resources */,
 				4DD9867116F3A3A70034FE2A /* EK6809Monitor.bin in Resources */,
@@ -404,7 +408,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 10.8;
 				ONLY_ACTIVE_ARCH = YES;
-				SDKROOT = macosx15.2;
+				SDKROOT = macosx26.2;
 			};
 			name = Debug;
 		};
@@ -424,7 +428,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 10.8;
-				SDKROOT = macosx15.2;
+				SDKROOT = macosx26.2;
 			};
 			name = Release;
 		};
