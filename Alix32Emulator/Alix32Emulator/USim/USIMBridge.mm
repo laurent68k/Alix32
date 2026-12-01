@@ -12,6 +12,24 @@
 #include <vector>
 #include <algorithm>
 
+// Sous-classe de mc6809 pour accéder aux registres protected sans modifier USIM
+class Alix6809 : public mc6809 {
+public:
+    MC6809Registers dumpRegisters() const {
+        MC6809Registers regs;
+        regs.pc = pc;
+        regs.u  = u;
+        regs.s  = s;
+        regs.x  = x;
+        regs.y  = y;
+        regs.a  = a;
+        regs.b  = b;
+        regs.dp = dp;
+        regs.cc = cc; // Note : si cc est un Byte direct dans votre mc6809.h, utilisez `cc`
+        return regs;
+    }
+};
+
 // 1. Périphérique série (ACIA 6850) mappé en $BC00 - $BC01
 class AlixSerialDevice : public GenericMemory {
 public:
@@ -63,7 +81,7 @@ public:
 };
 
 @implementation USIMBridge {
-    std::unique_ptr<mc6809> _cpu;
+    std::unique_ptr<Alix6809> _cpu;
     std::shared_ptr<RAM> _ram;
     std::shared_ptr<AlixROM> _rom;
     std::shared_ptr<AlixSerialDevice> _serial;
@@ -72,7 +90,7 @@ public:
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _cpu = std::make_unique<mc6809>();
+        _cpu = std::make_unique<Alix6809>();
         
         // RAM : 32 Ko ($0000 - $7FFF)
         _ram = std::make_shared<RAM>(0x8000);
@@ -112,6 +130,32 @@ public:
 - (void)receiveSerialByte:(uint8_t)byte {
     _serial->rxData = byte;
     _serial->rxReady = true;
+}
+
+- (MC6809Registers)getRegisters {
+    return _cpu->dumpRegisters();
+}
+
+- (NSData *)readBytesAtAddress:(uint16_t)address length:(NSUInteger)length {
+    NSMutableData *data = [NSMutableData dataWithLength:length];
+    uint8_t *buffer = (uint8_t *)data.mutableBytes;
+    for (NSUInteger i = 0; i < length; i++) {
+        // Note : éviter de déclencher une lecture destructive sur l'ACIA ($BC01) lors d'un désassemblage
+        uint16_t addr = (uint16_t)(address + i);
+        if ((addr & 0xFFFE) == 0xBC00) {
+            buffer[i] = 0x00;
+        } else {
+            buffer[i] = _cpu->read(addr);
+        }
+    }
+    return data;
+}
+
+- (void)writeByte:(uint8_t)byte atAddress:(uint16_t)address {
+    // Protéger l'ACIA ($BC00-$BC01) contre une écriture accidentelle depuis l'inspecteur
+    if ((address & 0xFFFE) != 0xBC00) {
+        _cpu->write(address, byte);
+    }
 }
 
 @end

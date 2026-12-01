@@ -12,6 +12,19 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Structure contenant l'état complet des registres du MC6809
+typedef struct {
+    uint16_t pc;
+    uint16_t u;
+    uint16_t s;
+    uint16_t x;
+    uint16_t y;
+    uint8_t  a;
+    uint8_t  b;
+    uint8_t  dp;
+    uint8_t  cc;
+} MC6809Registers;
+
 @protocol USIMSerialDelegate <NSObject>
 - (void)didTransmitByte:(uint8_t)byte;
 @end
@@ -24,6 +37,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)reset;
 - (void)stepInstructions:(NSInteger)count;
 - (void)receiveSerialByte:(uint8_t)byte;
+- (MC6809Registers)getRegisters;
+- (NSData *)readBytesAtAddress:(uint16_t)address length:(NSUInteger)length;
+- (void)writeByte:(uint8_t)byte atAddress:(uint16_t)address;
 
 @end
 

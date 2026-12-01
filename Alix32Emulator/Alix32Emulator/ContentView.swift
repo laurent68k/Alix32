@@ -10,7 +10,8 @@ import SwiftTerm
 
 struct ContentView: View {
 
-    @State private var controller = EmulatorController()
+    var controller = EmulatorController()
+    @Environment(\.openWindow) private var openWindow
     
     var body: some View {
 
@@ -21,6 +22,16 @@ struct ContentView: View {
                     .font(.headline)
 
                 Spacer()
+
+                Button("Registres") {
+                    openWindow(id: "registers")
+                }
+                
+                Button("Mémoire") {
+                    openWindow(id: "memory")
+                }
+                
+                Divider().frame(height: 16)
 
                 Button("Reset") { controller.reset() }
                 Button("Run") { controller.run() }
