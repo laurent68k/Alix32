@@ -40,9 +40,9 @@ struct AlixTerminalView: NSViewRepresentable {
         }
         
         // Note : l'ordre standard ANSI/VT100 est \r\n
-        terminal.feed(text: "ALIX-32 EMULATOR\r\n")
-        terminal.feed(text: "Motorola 6809 - Ready\r\n")
-        terminal.feed(text: "Alix-Mon not loaded.\r\n")
+//        terminal.feed(text: "ALIX-32 EMULATOR\r\n")
+//        terminal.feed(text: "Motorola 6809 - Ready\r\n")
+//        terminal.feed(text: "Alix-Mon not loaded.\r\n")
 
         return terminal
     }

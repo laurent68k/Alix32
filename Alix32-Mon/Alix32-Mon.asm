@@ -140,9 +140,9 @@ save_count			rmb	1										;	Scratch variable
 decimalbuffer		rmb	4										;	Scratch variable for BCD operation
 bcdbuf				rmb 5										;	Scratch variable for BCD operation
 promptLine			rmb PRTLINE_SIZE							;	CLI line buffer
-VT52Mode            rmb 1                                  		; 	VT-52 Terminal mode. 0 = disabled, 1 = enabled
-DumpLineAddress     rmb 2      									; Start address of current line
-DumpLineCount       rmb 1      									; Number of valid bytes in current line
+VT100Mode           rmb 1                                  		; 	VT-100 terminal interface. 0 = disabled, 1 = enabled
+DumpLineAddress     rmb 2      									; 	Start address of current line
+DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
 ;	----------------------------------------------------------------------------------------------------
 ;	Start of System ROM
 
@@ -151,7 +151,7 @@ DumpLineCount       rmb 1      									; Number of valid bytes in current line
 					bra		OSStart
 					fcc		"6809"
 					fcb		3,0
-					fcb		$20,$26,$11,$24
+					fcb		$20,$26,$12,$01
 					fdb		FunctionsTable
 					
 OSStart:			;	Strategic init temporaly Stack pointer
@@ -160,7 +160,7 @@ OSStart:			;	Strategic init temporaly Stack pointer
 					andcc	#$f0
 					orcc	#$50                        ;   Disable all interrupts IRQ and FIRQ (E F H I N Z V C)
 				
-					clr     VT52Mode					; VT-52 disabled by default
+					clr     VT100Mode					; VT-100 interface disabled by default
 
 					;	Set the interrupts vectors in RAM
 					ldx		#Vector_swi3
@@ -349,10 +349,10 @@ NoCartApp:			ldx		#STRSystemReady
 ;   Monitor Main loop to handle interaction with user
 ;	Command Line Interpreter
 
-Mainloop:		    tst     VT52Mode
+Mainloop:		    tst     VT100Mode
                 	beq     _MainloopClassic
 
-                	ldx     #STRPromptVT52
+                	ldx     #STRPromptVT100
                 	bra     _MainloopPrompt
 
 _MainloopClassic:
@@ -400,10 +400,10 @@ FoundCmd:			puls	y								;	reload X with last table address
 ;	----------------------------------------------------------------------------------------------------
 ;	HELP Command
 mnHelp:
-                    tst     VT52Mode
+                    tst     VT100Mode
                     beq     _mnHelpClassic
 
-                    lbsr    VT52_DisplayHelp
+                    lbsr    VT100_DisplayHelp
                     lbra    Mainloop
 
 _mnHelpClassic:
@@ -411,57 +411,53 @@ _mnHelpClassic:
                     lbsr    WriteString
                     lbra    Mainloop
 ;   ----------------------------------------------------------------------------------------------------
-;   VT52 Command
-;   Syntax: VT52 ON
-;           VT52 OFF
+;   VT100 Command
+;   Syntax: VT100 ON
+;           VT100 OFF
 
 ;   ----------------------------------------------------------------------------------------------------
-;   VT52 Command
-;   Syntax: VT52 ON
-;           VT52 OFF
+;   VT100 Command
+;   Syntax: VT100 ON
+;           VT100 OFF
 
-mnVT52:             lbsr    SkipSpace
+mnVT100:            lbsr    SkipSpace
                     pshs    x
 
-                    ldy     #STRVT52On
+                    ldy     #STRVT100On
                     lbsr    CompareString
-                    beq     _mnVT52On
+                    beq     _mnVT100On
 
                     puls    x
-                    ldy     #STRVT52Off
+                    ldy     #STRVT100Off
                     lbsr    CompareString
-                    beq     _mnVT52Off
+                    beq     _mnVT100Off
 
                     ldx     #STRWhat
                     lbsr    WriteString
                     lbra    Mainloop
 
-_mnVT52On:          leas    2,s                     ; discard saved X
+_mnVT100On:         leas    2,s                     ; discard saved X
 
                     lda     #1
-                    sta     VT52Mode
+                    sta     VT100Mode
 
-                    lbsr    VT52_ClearScreen
-                    lbsr    VT52_CursorHome
-
-                    ; Top border
-                    ldx     #STRVT52WelcomeTop
-                    lbsr    WriteString
+                    lbsr    VT100_ClearScreen
+                    lbsr    VT100_CursorHome
 
                     ; ALIX-32 MONITOR title in reverse video
-                    lbsr    VT52_ReverseOn
-                    ldx     #STRVT52Title
+                    lbsr    VT100_ReverseOn
+                    ldx     #STRVT100Title
                     lbsr    WriteString
-                    lbsr    VT52_ReverseOff
+                    lbsr    VT100_ReverseOff
 
                     ; Remaining welcome message
-                    ldx     #STRVT52WelcomeInfo
+                    ldx     #STRVT100WelcomeInfo
                     lbsr    WriteString
 
                     lbra    Mainloop
 
-_mnVT52Off:         clr     VT52Mode
-
+_mnVT100Off:        clr     VT100Mode
+				
                     ldx     #STRDone
                     lbsr    WriteString
 
@@ -743,8 +739,8 @@ _mnDump2:			lbsr	SkipSpace					;	skip space from current X
 					tfr		d,y							;	store D (adress start) in Y										
 					
 					; Select display according to terminal mode
-                    tst     VT52Mode
-                    bne     _mnDumpVT52
+                    tst     VT100Mode
+                    bne     _mnDumpVT100
 
                     ; Original DUMP implementation Terminal ASCII mode
 
@@ -809,7 +805,7 @@ _mnDumpDone:		ldx		#STRDone
 					lbra	Mainloop					
 
 ; 
-; DUMP command - VT-52 tabular display
+; DUMP command - terminal-mode tabular display
 ;
 ; Input:
 ;   Y = Start address
@@ -817,11 +813,11 @@ _mnDumpDone:		ldx		#STRDone
 ;
 ; 16 bytes per line
 
-_mnDumpVT52:
+_mnDumpVT100:
 
                     ; No data to display?
                     tst     save_count
-                    lbeq    _mnDumpVT52Done
+                    lbeq    _mnDumpVT100Done
 
                     ; Display header
                     ldx     #STRDumpHeader
@@ -829,7 +825,7 @@ _mnDumpVT52:
                     ldx     #STRNewLine
                     lbsr    WriteString
 
-_mnDumpVT52Line:
+_mnDumpVT100Line:
 
                     ; Save current line address
                     sty     DumpLineAddress
@@ -837,11 +833,11 @@ _mnDumpVT52Line:
                     ; Determine number of valid bytes (max 16)
                     lda     save_count
                     cmpa    #16
-                    bls     _mnDumpVT52Count
+                    bls     _mnDumpVT100Count
 
                     lda     #16
 
-_mnDumpVT52Count:
+_mnDumpVT100Count:
 
                     sta     DumpLineCount
 
@@ -858,12 +854,12 @@ _mnDumpVT52Count:
                     ; Six spaces after address
                     ldb     #6
 
-_mnDumpVT52AddressPad:
+_mnDumpVT100AddressPad:
 
                     lda     #' '
                     lbsr    PutChar
                     decb
-                    bne     _mnDumpVT52AddressPad
+                    bne     _mnDumpVT100AddressPad
 
                     ; --------------------------------------------
                     ; Display hexadecimal data (16 columns)
@@ -875,39 +871,39 @@ _mnDumpVT52AddressPad:
                     ldx     DumpLineAddress
                     ldb     #16
 
-_mnDumpVT52Hex:
+_mnDumpVT100Hex:
 
                     tst     save2_reg8bits
-                    beq     _mnDumpVT52HexPad
+                    beq     _mnDumpVT100HexPad
 
                     lda     ,x+
                     lbsr    WriteHexByte
 
                     dec     save2_reg8bits
-                    bra     _mnDumpVT52HexSep
+                    bra     _mnDumpVT100HexSep
 
-_mnDumpVT52HexPad:
+_mnDumpVT100HexPad:
 
                     ; Empty column: two spaces
                     lda     #' '
                     lbsr    PutChar
                     lbsr    PutChar
 
-_mnDumpVT52HexSep:
+_mnDumpVT100HexSep:
 
                     decb
-                    beq     _mnDumpVT52AsciiStart
+                    beq     _mnDumpVT100AsciiStart
 
                     lda     #' '
                     lbsr    PutChar
 
-                    bra     _mnDumpVT52Hex
+                    bra     _mnDumpVT100Hex
 
                     ; --------------------------------------------
                     ; Display ASCII column
                     ; --------------------------------------------
 
-_mnDumpVT52AsciiStart:
+_mnDumpVT100AsciiStart:
 
                     ; Two spaces before ASCII
                     lda     #' '
@@ -917,58 +913,58 @@ _mnDumpVT52AsciiStart:
                     ldx     DumpLineAddress
                     ldb     DumpLineCount
 
-_mnDumpVT52Ascii:
+_mnDumpVT100Ascii:
 
                     cmpb    #0
-                    beq     _mnDumpVT52AsciiPadStart
+                    beq     _mnDumpVT100AsciiPadStart
 
                     lda     ,x+
 
                     ; Printable ASCII: $20 to $7E
                     cmpa    #$20
-                    blo     _mnDumpVT52AsciiDot
+                    blo     _mnDumpVT100AsciiDot
 
                     cmpa    #$7F
-                    bhs     _mnDumpVT52AsciiDot
+                    bhs     _mnDumpVT100AsciiDot
 
                     lbsr    PutChar
-                    bra     _mnDumpVT52AsciiNext
+                    bra     _mnDumpVT100AsciiNext
 
-_mnDumpVT52AsciiDot:
+_mnDumpVT100AsciiDot:
 
                     lda     #'.'
                     lbsr    PutChar
 
-_mnDumpVT52AsciiNext:
+_mnDumpVT100AsciiNext:
 
                     decb
-                    bra     _mnDumpVT52Ascii
+                    bra     _mnDumpVT100Ascii
 
                     ; --------------------------------------------
                     ; Complete ASCII column with spaces
                     ; --------------------------------------------
 
-_mnDumpVT52AsciiPadStart:
+_mnDumpVT100AsciiPadStart:
 
                     ldb     #16
                     subb    DumpLineCount
 
-_mnDumpVT52AsciiPad:
+_mnDumpVT100AsciiPad:
 
                     cmpb    #0
-                    beq     _mnDumpVT52NextLine
+                    beq     _mnDumpVT100NextLine
 
                     lda     #' '
                     lbsr    PutChar
 
                     decb
-                    bra     _mnDumpVT52AsciiPad
+                    bra     _mnDumpVT100AsciiPad
 
                     ; --------------------------------------------
                     ; Next line
                     ; --------------------------------------------
 
-_mnDumpVT52NextLine:
+_mnDumpVT100NextLine:
 
                     ldx     #STRNewLine
                     lbsr    WriteString
@@ -982,9 +978,9 @@ _mnDumpVT52NextLine:
                     leay    16,y
 
                     tst     save_count
-                    lbne    _mnDumpVT52Line
+                    lbne    _mnDumpVT100Line
 
-_mnDumpVT52Done:
+_mnDumpVT100Done:
 
                     ldx     #STRDone
                     lbsr    WriteString
@@ -1331,106 +1327,106 @@ mnMemTest:			ldx		#STRMemTest
 					lbra	Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	MEMTEST Command
-mnClear:			tst     VT52Mode
+mnClear:			tst     VT100Mode
                     beq     _mnClearEnd
 
-                    lbsr    VT52_ClearScreen
-                    lbsr    VT52_CursorHome
+                    lbsr    VT100_ClearScreen
+                    lbsr    VT100_CursorHome
 
 _mnClearEnd:        lbra    Mainloop								
 
 ;	----------------------------------------------------------------------------------------------------
-; 	Display VT-52 HELP screen
+; 	Display VT-100 HELP screen
 
-VT52_DisplayHelp:
-                    lbsr    VT52_ClearScreen
-                    lbsr    VT52_CursorHome
+VT100_DisplayHelp:
+                    lbsr    VT100_ClearScreen
+                    lbsr    VT100_CursorHome
 
                     ; Header
                     lda     #0
                     ldb     #0
-                    lbsr    VT52_CursorPosition
+                    lbsr    VT100_CursorPosition
 
-                    lbsr    VT52_ReverseOn
-                    ldx     #STRVT52HelpHeader
+                    lbsr    VT100_ReverseOn
+                    ldx     #STRVT100HelpHeader
                     lbsr    WriteString
-                    lbsr    VT52_ReverseOff
+                    lbsr    VT100_ReverseOff
 
                     ; SYSTEM
                     lda     #2
                     ldb     #2
                     ldx     #STRHelpSystem
-                    lbsr    VT52_WriteReverseAt
+                    lbsr    VT100_WriteReverseAt
 
                     lda     #3
                     ldb     #2
                     ldx     #STRHelpSystemCmd
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     ; MEMORY
                     lda     #5
                     ldb     #2
                     ldx     #STRHelpMemory
-                    lbsr    VT52_WriteReverseAt
+                    lbsr    VT100_WriteReverseAt
 
                     lda     #6
                     ldb     #2
                     ldx     #STRHelpMemoryCmd1
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     lda     #7
                     ldb     #2
                     ldx     #STRHelpMemoryCmd2
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     ; PROGRAMS
                     lda     #9
                     ldb     #2
                     ldx     #STRHelpPrograms
-                    lbsr    VT52_WriteReverseAt
+                    lbsr    VT100_WriteReverseAt
 
                     lda     #10
                     ldb     #2
                     ldx     #STRHelpProgramsCmd
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     ; HARDWARE
                     lda     #12
                     ldb     #2
                     ldx     #STRHelpHardware
-                    lbsr    VT52_WriteReverseAt
+                    lbsr    VT100_WriteReverseAt
 
                     lda     #13
                     ldb     #2
                     ldx     #STRHelpHardwareCmd1
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     lda     #14
                     ldb     #2
                     ldx     #STRHelpHardwareCmd2
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     ; TERMINAL
                     lda     #16
                     ldb     #2
                     ldx     #STRHelpTerminal
-                    lbsr    VT52_WriteReverseAt
+                    lbsr    VT100_WriteReverseAt
 
                     lda     #17
                     ldb     #2
                     ldx     #STRHelpTerminalCmd
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     ; Bottom information
                     lda     #21
                     ldb     #2
                     ldx     #STRHelpFooter
-                    lbsr    VT52_WriteAt
+                    lbsr    VT100_WriteAt
 
                     ; Position for command prompt
                     lda     #23
                     ldb     #0
-                    lbsr    VT52_CursorPosition
+                    lbsr    VT100_CursorPosition
 
                     rts
 ;	----------------------------------------------------------------------------------------------------
@@ -1440,19 +1436,19 @@ VT52_DisplayHelp:
 ;   B = column
 ;   X = string address
 
-VT52_WriteReverseAt:
-                    lbsr    VT52_CursorPosition
-                    lbsr    VT52_WriteReverse
+VT100_WriteReverseAt:
+                    lbsr    VT100_CursorPosition
+                    lbsr    VT100_WriteReverse
                     rts					
 ;	----------------------------------------------------------------------------------------------------
-; 	Display string at VT-52 cursor position
+; 	Display string at VT-100 cursor position
 ; 	Input:
 ;   A = row
 ;   B = column
 ;   X = string address
 
-VT52_WriteAt:
-                    lbsr    VT52_CursorPosition
+VT100_WriteAt:
+                    lbsr    VT100_CursorPosition
                     lbsr    WriteString
                     rts
 ;	----------------------------------------------------------------------------------------------------
@@ -1460,21 +1456,21 @@ VT52_WriteAt:
 ; 	Input:
 ;   X = string address
 
-VT52_WriteReverse:
+VT100_WriteReverse:
                     pshs    x
 
-                    lbsr    VT52_ReverseOn
+                    lbsr    VT100_ReverseOn
 
                     puls    x
                     lbsr    WriteString
 
-                    lbsr    VT52_ReverseOff
+                    lbsr    VT100_ReverseOff
                     rts					
 ;   ----------------------------------------------------------------------------------------------------
-;   Send a VT-52 escape sequence
+;   Send a two-byte ESC sequence
 ;   Input: A = command character
 
-VT52_SendEscape:
+VT100_SendEscape:
                     pshs    a
 
                     lda     #$1B                    ; ESC
@@ -1487,110 +1483,166 @@ VT52_SendEscape:
 
 ; --------------------------------------------------------------------
 ; Reverse video ON
-; VT-52 : ESC p
+; VT-100 : CSI 7 m
 ; --------------------------------------------------------------------
 
-VT52_ReverseOn:
-                    lda     #'p'
-                    bra     VT52_SendEscape
+VT100_ReverseOn:
+                    lbsr    VT100_SendCSI
+                    lda     #'7'
+                    lbsr    PutChar
+                    lda     #'m'
+                    lbsr    PutChar
+                    rts
 
 ; --------------------------------------------------------------------
 ; Reverse video OFF
-; VT-52 : ESC q
+; VT-100 : CSI 0 m
 ; --------------------------------------------------------------------
 
-VT52_ReverseOff:
-                    lda     #'q'
-                    bra     VT52_SendEscape
+VT100_ReverseOff:
+                    lbsr    VT100_SendCSI
+                    lda     #'0'
+                    lbsr    PutChar
+                    lda     #'m'
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Clear screen
-;   ESC E
+;   VT-100 : CSI 2 J
 
-VT52_ClearScreen:
-                    lda     #'E'
-                    bra     VT52_SendEscape
+VT100_ClearScreen:
+                    lbsr    VT100_SendCSI
+                    lda     #'2'
+                    lbsr    PutChar
+                    lda     #'J'
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Cursor home
-;   ESC H
+;   VT-100 : CSI H
 
-VT52_CursorHome:
+VT100_CursorHome:
+                    lbsr    VT100_SendCSI
                     lda     #'H'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Cursor up
-;   ESC A
+;   VT-100 : CSI A
 
-VT52_CursorUp:
+VT100_CursorUp:
+                    lbsr    VT100_SendCSI
                     lda     #'A'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Cursor down
-;   ESC B
+;   VT-100 : CSI B
 
-VT52_CursorDown:
+VT100_CursorDown:
+                    lbsr    VT100_SendCSI
                     lda     #'B'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Cursor right
-;   ESC C
+;   VT-100 : CSI C
 
-VT52_CursorRight:
+VT100_CursorRight:
+                    lbsr    VT100_SendCSI
                     lda     #'C'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Cursor left
-;   ESC D
+;   VT-100 : CSI D
 
-VT52_CursorLeft:
+VT100_CursorLeft:
+                    lbsr    VT100_SendCSI
                     lda     #'D'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Erase to end of screen
-;   ESC J
+;   VT-100 : CSI J
 
-VT52_EraseToEndOfScreen:
+VT100_EraseToEndOfScreen:
+                    lbsr    VT100_SendCSI
                     lda     #'J'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 
 ;   ----------------------------------------------------------------------------------------------------
 ;   Erase to end of line
-;   ESC K
+;   VT-100 : CSI K
 
-VT52_EraseToEndOfLine:
+VT100_EraseToEndOfLine:
+                    lbsr    VT100_SendCSI
                     lda     #'K'
-                    bra     VT52_SendEscape
+                    lbsr    PutChar
+                    rts
 ;   ----------------------------------------------------------------------------------------------------
 ;   Set cursor position
 ;   Input: A = row (0-based)
 ;          B = column (0-based)
-;   ESC Y row+32 column+32
+;   VT-100 : CSI row+1 ; column+1 H
 
-VT52_CursorPosition:
+VT100_CursorPosition:
                     pshs    d
 
-                    lda     #$1B                    ; ESC
+                    lbsr    VT100_SendCSI
+                    lda     ,s
+                    inca
+                    lbsr    VT100_WriteParam
+                    lda     #';'
                     lbsr    PutChar
 
-                    lda     #'Y'
-                    lbsr    PutChar
-
-                    lda     1,s                     ; original A = row
-                    adda    #32
-                    lbsr    PutChar
-
-                    lda     ,s                      ; original B = column
-                    adda    #32
+                    lda     1,s
+                    inca
+                    lbsr    VT100_WriteParam
+                    lda     #'H'
                     lbsr    PutChar
 
                     puls    d
                     rts					
+
+;   Send the VT-100 CSI introducer: ESC [
+VT100_SendCSI:
+                    lda     #$1B
+                    lbsr    PutChar
+                    lda     #'['
+                    lbsr    PutChar
+                    rts
+
+;   Write a two-digit decimal CSI parameter (terminal row/column range: 1-99)
+;   Input: A = value
+VT100_WriteParam:
+                    pshs    a,b
+                    clrb
+_VT100_WriteParamTens:
+                    cmpa    #10
+                    blo     _VT100_WriteParamDigits
+                    suba    #10
+                    incb
+                    bra     _VT100_WriteParamTens
+
+_VT100_WriteParamDigits:
+                    pshs    a
+                    tfr     b,a
+                    adda    #'0'
+                    lbsr    PutChar
+                    puls    a
+                    adda    #'0'
+                    lbsr    PutChar
+                    leas    2,s
+                    rts
 ;	----------------------------------------------------------------------------------------------------
 ;	Write a string on the ACIA/Terminal Console
 ;	X = address of the string to write
@@ -2199,29 +2251,24 @@ Vector_reserved:
 ;   \012 = $0A  newline
 
 ; --------------------------------------------------------------------
-; VT-52 Welcome screen
+; VT-100 Welcome screen
 
-STRVT52WelcomeTop:
-                fcc "----------------------------------------\015\012"
-                fcc "\0"
-
-STRVT52Title:
+STRVT100Title:
                 fcc "             ALIX-32 MONITOR             "
                 fcc "\0"
 
-STRVT52WelcomeInfo:
+STRVT100WelcomeInfo:
                 fcc "\015\012"
-                fcc "              VT-52 TERMINAL              \015\012"
-                fcc "----------------------------------------\015\012"
+                fcc "             VT-100 TERMINAL              \015\012"
                 fcc "\015\012"
-                fcc " Terminal mode: VT-52 enabled\015\012"
+                fcc " Terminal mode: VT-100 enabled\015\012"
                 fcc " Type HELP for available commands\015\012"
                 fcc "\0"
 
 ; --------------------------------------------------------------------
-; VT-52 HELP strings
+; VT-100 HELP strings
 
-STRVT52HelpHeader:	fcc "          ALIX-32 MONITOR - HELP          "
+STRVT100HelpHeader:	fcc "          ALIX-32 MONITOR - HELP          "
                     fcc "\0"
 STRHelpSystem:		fcc "SYSTEM\0"
 STRHelpSystemCmd:	fcc "HELP      CLS       VER       MEMSIZE\0"
@@ -2234,7 +2281,7 @@ STRHelpHardware:	fcc "HARDWARE\0"
 STRHelpHardwareCmd1:fcc "SETPIA    RDPIA     WRPIA\0"
 STRHelpHardwareCmd2:fcc "SW1       SW2       SW3       MEMTEST\0"
 STRHelpTerminal:	fcc "TERMINAL\0"
-STRHelpTerminalCmd:	fcc "VT52 ON             VT52 OFF\0"
+STRHelpTerminalCmd:	fcc "VT100 ON            VT100 OFF\0"
 ; --------------------------------------------------------------------
 STRHelpFooter:
                     fcc "Type a command at the ALIX> prompt.\0"
@@ -2244,7 +2291,7 @@ STRSystemStart		fcc	"Alix-32 16kB\015\012"
 					fcc "\0"
 ;	----------------------------------------------------------------------------------------------------
 STRPromptCLI		fcc	"CLI>\0"
-STRPromptVT52   	fcc "ALIX>\0"
+STRPromptVT100   	fcc "ALIX>\0"
 ;	----------------------------------------------------------------------------------------------------
 
 STRNewLine			fcc	"\015\012\0"
@@ -2262,8 +2309,8 @@ STRList				fcc	"List of applications:\015\012\0"
 STRListFailed		fcc	"No applications cartridge\015\012\0"
 STRCountApp			fcc	"Count: \0"
 STRLoading			fcc	"Loading: at $\0"
-STRVT52On           fcc "ON\0"
-STRVT52Off          fcc "OFF\0"
+STRVT100On          fcc "ON\0"
+STRVT100Off         fcc "OFF\0"
 ;	----------------------------------------------------------------------------------------------------
 STRDumpHeader:
                     fcc "ADDRESS   00 01 02 03 04 05 06 07 "
@@ -2315,7 +2362,7 @@ STRHelp				fcc "HELP/? : Commands list\015\012"
 					fcc	"WRPIA  : PIA Write <byte>,A/B\015\012"
 					fcc	"SW1/2/3: SW interrupt\015\012"
 					fcc	"MEMTEST: MEMory TEST\015\012"
-					fcc	"VT52   : VT52 ON or OFF\015\012"
+					fcc	"VT100  : VT100 ON or OFF\015\012"
 					fcc "\0"
 
 ;	----------------------------------------------------------------------------------------------------
@@ -2342,7 +2389,7 @@ CMDPIARD			fcc	"RDPIA\0"
 CMDPIAWR			fcc	"WRPIA\0"
 CMDMemTest			fcc "MEMTEST\0"
 CMDLoad				fcc "LOAD\0"
-CMDVT52             fcc "VT52\0"
+CMDVT100            fcc "VT100\0"
 CMDTribute          fcc "THANKS\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Jmp table for CLI commands
@@ -2394,8 +2441,8 @@ DispatchCommands	fdb 	CMDHelp
 					fdb		mnLoad
                     fdb 	CMDTribute
 					fdb		mnTribute
-					fdb     CMDVT52
-                    fdb     mnVT52
+					fdb     CMDVT100
+                    fdb     mnVT100
 					fdb		$0000						;	end of table
                     
 ;	----------------------------------------------------------------------------------------------------
@@ -2439,66 +2486,75 @@ Vectors:
 					end
 
 ;	----------------------------------------------------------------------------------------------------
-;
-;	Global Memory Map (RedBoard-2 6809)
-;
-;	+---------------+
-;	|               | $FFFF 
-;	| Boot/Monitor  |		 		|
-;	| ROM 16 HB     |  				|
-;	|               | 				| 
-;	| EEPROM        | 				|	16 KB
-;	| C28C256       |  				|
-;	|               | 				|		
-;	|               | $C000
-;	+---------------+ 
-;	| NOT USED      | $BFFF			|	4KB
-;	|               | $B000			|
-;	+---------------+  
-;	|  I/O Area (1) | $AFFF			|	4KB
-;	|  4 KB         | $A000			|
-;	+---------------+  
-;	|               | $9FFF 		|	8KB
-;	| NOT USED      | $9000	 		|
-;	|               | $8FFF 		|
-;	|               | $8000 		|
-;	+---------------+
-;	| Ram Monitor   | $7FFF
-;	|...............|
-;	|               |
-;	|               |
-;	|               |
-;	|               |
-;	|               |
-;	|               | 				|
-;	|               | 				|
-;	|               | 				|	32 KB
-;	|               | 				|
-;	|               | 				|
-;	|               |
-;	|               |
-;	|               |
-;	| User          |		
-;	| RAM           |
-;	|               |
-;	|...............|
-;	| Ram Monitor   |
-;	+---------------+ $0000 
-;
-;
-;
-;
-;	I/O area: total 4B reserved
-;
-;	+---------------+ 
-;	|               | $AFFF
-;	|  FREE			|		
-;	|...............|
-;	|  PIA 6821     | 
-;	|               | 
-;	|               | 
-;	|               | $A002 - $A005 (4 registers) No specific function in this monitor
-;	|...............|
-;	|  ACIA 6850    | 
-;	|      			| $A000 - $A001 (2 registers) Terminal connection 115200 Baud serial interface
-;	+---------------+ 
+; 
+; Addresse..........Size..........Signal CS.........Peripheral
+; 
+; $0000 - $7FFF.....32 KB......../CSRAM.............RAM
+; $8000 - $BBFF.....15 KB........Not decoded (*)
+; $BC00 - $BC0F.....16 bytes...../CSUSB.............UART-1 USB
+; $BC10 - $BC1F.....16 bytes...../CSC64.............UART-2 Optionnal
+; $BC20 - $BC2F.....16 bytes...../CSPIA.............PIA
+; $BC30 - $BC3F.....16 bytes...../CSPTM.............PTM
+; $BC40 - $BF3F.....768 bytes....Not decoded
+; $BF00 - $BF3F.....64 bytes...../CSFREE0...........Free 0
+; $BF40 - $BF7F.....64 bytes...../CSFREE1...........Free 1
+; $BF80 - $BFBF.....64 bytes...../CSFREE2...........Free 2
+; $BFC0 - $BFFF.....64 bytes...../CSFREE3...........Free 3
+; $C000 - $FFFF.....16 KB......../CSROM.............ROM
+; 
+; (*) Will be partially decoded with a second GAL and a monitor ready to use a part of this space for cardridge.
+; 
+; FFFF +----------------------+
+;      |        ROM           |
+; C000 |      /CSROM          |
+;      +----------------------+
+; BFFF +----------------------+
+;      | FREE3  /CSFREE3      |
+; BFC0 +----------------------+
+;      | FREE2  /CSFREE2      |
+; BF80 +----------------------+
+;      | FREE1  /CSFREE1      |
+; BF40 +----------------------+
+;      | FREE0  /CSFREE0      |
+; BF00 +----------------------+
+; BF3F |                      |
+;      |                      |
+;      |   Free area          |
+; BC40 |                      |
+; BC3F +----------------------+
+;      | PTM    /CSPTM        |  PTM 6840
+; BC30 +----------------------+
+;      | PIA    /CSPIA        |  PIA 6821
+; BC20 +----------------------+
+;      | C64    /CSC64        |  UART 6850 2 Optionnal.
+; BC10 +----------------------+
+;      | USB    /CSUSB        |  UART 6850 1
+; BC00 +----------------------+
+; BBFF |                      |
+;      |   Not decoded        |
+; 8000 |                      |
+; 7FFF +----------------------+
+;      |                      |
+; 0000 | RAM      /CSRAM      |
+;      +----------------------+
+; 
+; 
+; ## Extend memory map with cardridge
+; 
+;      ...
+;      |                      |
+; BC10 +----------------------+
+;      | USB    /CSUSB        |  UART 6850 1
+; BC00 +----------------------+
+; BBFF |                      |
+; 9000 |   Not decoded        |
+;      +----------------------+
+; 8FFF |                      |
+;      |     CARDRIDGE        |  CARD 4Kb added
+; 8000 |                      |
+; 7FFF +----------------------+
+;      |                      |
+; 0000 | RAM      /CSRAM      |
+;      +----------------------+
+; 
+; 
