@@ -144,6 +144,11 @@ promptLine			rmb PRTLINE_SIZE							;	CLI line buffer
 VT100Mode           rmb 1                                  		; 	VT-100 terminal interface. 0 = disabled, 1 = enabled
 DumpLineAddress     rmb 2      									; 	Start address of current line
 DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
+MemTestNext         rmb 2      ; Adresse du prochain seuil de progression
+MemTestStep         rmb 2      ; Taille d'un intervalle
+MemTestCells        rmb 1      ; Nombre de caractères déjà affichés
+MemTestStepIndex    rmb 1      ; Nombre de mises à jour effectuées
+MemTestCharCount    rmb 1      ; Nombre de caractères à afficher
 ;	----------------------------------------------------------------------------------------------------
 ;	Start of System ROM
 
@@ -151,17 +156,17 @@ DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
 					
 					bra		OSStart
 					fcc		"6809"
-					fcb		3,0
-					fcb		$20,$26,$12,$01
+					fcb		2,0
+					fcb		$20,$26,$12,$04
 					fdb		FunctionsTable
 					
 OSStart:			;	Strategic init temporaly Stack pointer
 					lds		#BootSSP
 					ldu		#BootUSP
 					andcc	#$f0
-					orcc	#$50                        ;   Disable all interrupts IRQ and FIRQ (E F H I N Z V C)
+					orcc	#$50                        ;	Disable all interrupts IRQ and FIRQ (E F H I N Z V C)
 				
-					clr     VT100Mode					; VT-100 interface disabled by default
+					clr     VT100Mode					;	VT-100 interface disabled by default
 
 					;	Set the interrupts vectors in RAM
 					ldx		#Vector_swi3
@@ -436,11 +441,6 @@ _mnHelpClassic:
 ;   Syntax: VT100 ON
 ;           VT100 OFF
 
-;   ----------------------------------------------------------------------------------------------------
-;   VT100 Command
-;   Syntax: VT100 ON
-;           VT100 OFF
-
 mnVT100:            lbsr    SkipSpace
                     pshs    x
 
@@ -480,18 +480,18 @@ _mnVT100On:         leas    2,s                     ; discard saved X
 
                     ; Terminal information
                     lda     #3              ; Row 3
-                    ldb     #2
+                    ldb     #0
                     ldx     #STRVT100Info
                     lbsr    VT100_WriteAt
 
                     ; Help information
                     lda     #4              ; Row 4
-                    ldb     #2
+                    ldb     #0
                     ldx     #STRVT100HelpInfo
                     lbsr    VT100_WriteAt
 
                     ; Position cursor for command prompt
-                    lda     #23             ; Last row
+                    lda     #6              ; Last row
                     ldb     #0
                     lbsr    VT100_CursorPosition
 
@@ -535,13 +535,6 @@ mnVersion:			ldx		#STRVersion
 ;	----------------------------------------------------------------------------------------------------
 mnMemSize:			ldx		#STRMemSize1
                 	lbsr	WriteString
-
-					
-                    ;ldd		RamSize									
-					;lbsr	WriteHexByte
-
-					;tfr		b,a
-					;lbsr	WriteHexByte
 					
 					ldd		RamSize						;	Get the total RAM available
 					std		decimalbuffer+2				;	store D to display
@@ -895,9 +888,7 @@ _mnDumpVT100Count:
 
                     sta     DumpLineCount
 
-                    ; --------------------------------------------
                     ; Display address
-                    ; --------------------------------------------
 
                     ldd     DumpLineAddress
                     lbsr    WriteHexByte
@@ -915,9 +906,7 @@ _mnDumpVT100AddressPad:
                     decb
                     bne     _mnDumpVT100AddressPad
 
-                    ; --------------------------------------------
                     ; Display hexadecimal data (16 columns)
-                    ; --------------------------------------------
 
                     lda     DumpLineCount
                     sta     save2_reg8bits
@@ -953,9 +942,7 @@ _mnDumpVT100HexSep:
 
                     bra     _mnDumpVT100Hex
 
-                    ; --------------------------------------------
                     ; Display ASCII column
-                    ; --------------------------------------------
 
 _mnDumpVT100AsciiStart:
 
@@ -994,9 +981,7 @@ _mnDumpVT100AsciiNext:
                     decb
                     bra     _mnDumpVT100Ascii
 
-                    ; --------------------------------------------
                     ; Complete ASCII column with spaces
-                    ; --------------------------------------------
 
 _mnDumpVT100AsciiPadStart:
 
@@ -1014,9 +999,7 @@ _mnDumpVT100AsciiPad:
                     decb
                     bra     _mnDumpVT100AsciiPad
 
-                    ; --------------------------------------------
                     ; Next line
-                    ; --------------------------------------------
 
 _mnDumpVT100NextLine:
 
@@ -1375,12 +1358,73 @@ _mnPiawr5:			ldx		#STRWhat
                     lbra	Mainloop					
 ;	----------------------------------------------------------------------------------------------------
 ;	MEMTEST Command
-mnMemTest:			ldx		#STRMemTest
-					lbsr	WriteString
-					lbsr	MemTest
-					lbra	Mainloop
+
+mnMemTest:
+                    tst     VT100Mode
+                    beq     _mnMemTestClassic
+
+                    lbsr    MemTestDisplay
+                    bra     _mnMemTestRun
+
+_mnMemTestClassic:
+                    ldx     #STRMemTest
+                    lbsr    WriteString
+
+_mnMemTestRun:
+                    lbsr    MemTest
+
+                    ; En VT100, placer le prompt sur la dernière ligne
+                    tst     VT100Mode
+                    beq     _mnMemTestReturn
+
+                    lda     #23             ; Dernière ligne (24 lignes)
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+
+_mnMemTestReturn:
+                    lbra    Mainloop
+
+; Display memory test screen
+
+MemTestDisplay:
+
+                    lbsr    VT100_ClearScreen
+
+                    ; Titre - ligne 0, largeur complète en vidéo inverse
+                    lbsr    VT100_ReverseOn
+
+                    lda     #0
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+
+                    ldx     #STRVT100BlankLine
+                    lbsr    WriteString
+
+                    ; Titre centré sur la ligne 0
+                    lda     #0
+                    ldb     #25
+                    lbsr    VT100_CursorPosition
+
+                    ldx     #STRVT100MemTestTitle
+                    lbsr    WriteString
+
+                    lbsr    VT100_ReverseOff
+
+                    ; Description
+                    lda     #5
+                    ldb     #27
+                    ldx     #STRVT100MemTestLabel
+                    lbsr    VT100_WriteAt
+
+                    ; Progress bar
+                    lda     #8
+                    ldb     #20
+                    ldx     #STRVT100MemTestBar
+                    lbsr    VT100_WriteAt
+
+                    rts
 ;	----------------------------------------------------------------------------------------------------
-;	MEMTEST Command
+;	CLEAR Command
 mnClear:			tst     VT100Mode
                     beq     _mnClearEnd
 
@@ -1466,12 +1510,6 @@ VT100_DisplayHelp:
                     lda     #13
                     ldb     #2
                     ldx     #STRHelpTerminalCmd
-                    lbsr    VT100_WriteAt
-
-                    ; Footer
-                    lda     #21
-                    ldb     #2
-                    ldx     #STRHelpFooter
                     lbsr    VT100_WriteAt
 
                     ; Command prompt
@@ -2144,31 +2182,185 @@ nothex:				leax	-1,x		;	back up x
 ;	----------------------------------------------------------------------------------------------------
 ;	Memory test
 
-MemTest:			pshs	a,x
-					ldx		RamTop
-					
-MMloop1:			cmpx	#$0000
-					beq		MMSuccess
-					
-					lda  	0,x
-					coma                			
-					sta  	0,x
-					cmpa 	0,x            				
-					bne  	MMError        				
-										       			
-					com  	0,x            				
-					leax 	-1,x     
-					bra  	MMloop1
+MemTest:
+                    pshs    a,b,x
 
-MMSuccess:  		ldx		#STRDone
-					lbsr	WriteString
-					puls	a,x
-					rts
-					
-MMError:  			ldx		#STRFailed
-					lbsr	WriteString					
-					puls	a,x
-					rts
+                    ldx     RamTop
+
+                    ; Calculate interval = RamSize / 16
+                    ;
+                    ; Four right shifts on D
+                    ;
+                    ldd     RamSize
+                    lsra
+                    rorb
+                    lsra
+                    rorb
+                    lsra
+                    rorb
+                    lsra
+                    rorb
+
+                    std     MemTestStep
+
+                    ; First progress threshold
+                    ;
+                    ldd     RamTop
+                    subd    MemTestStep
+                    std     MemTestNext
+
+                    clr     MemTestCells
+                    clr     MemTestStepIndex
+
+MMloop1:
+                    cmpx    #$0000
+                    beq     MMSuccess
+
+                    lda     0,x
+                    coma
+                    sta     0,x
+
+                    cmpa    0,x
+                    bne     MMError
+
+                    com     0,x
+
+                    leax    -1,x
+
+                    ; Check progress threshold
+                    cmpx    MemTestNext
+                    bne     MMloop1
+
+                    lbsr    MemTestProgress
+
+                    ; Prepare next threshold
+                    ldd     MemTestNext
+                    subd    MemTestStep
+                    std     MemTestNext
+
+                    bra     MMloop1
+
+
+; Memory test successful
+MMSuccess:
+                    tst     VT100Mode
+                    beq     _MMSuccessClassic
+
+                    lbsr    MemTestCompleteBar
+
+                    lda     #12
+                    ldb     #30
+                    ldx     #STRVT100MemTestPassed
+                    lbsr    VT100_WriteAt
+
+                    bra     _MMSuccessEnd
+
+_MMSuccessClassic:
+                    ldx     #STRNewLine
+                    lbsr    WriteString
+
+                    ldx     #STRDone
+                    lbsr    WriteString
+
+_MMSuccessEnd:
+                    puls    a,b,x
+                    rts
+
+
+; Memory test failed
+
+MMError:
+                    tst     VT100Mode
+                    beq     _MMErrorClassic
+
+                    lda     #12
+                    ldb     #30
+                    ldx     #STRVT100MemTestFailed
+                    lbsr    VT100_WriteAt
+
+                    bra     _MMErrorEnd
+
+_MMErrorClassic:
+                    ldx     #STRFailed
+                    lbsr    WriteString
+
+_MMErrorEnd:
+                    puls    a,b,x
+                    rts
+
+; Complete memory test progress bar
+;
+MemTestCompleteBar:
+                    pshs    d,x,y,u,cc
+
+                    ; Position cursor after last displayed cell
+
+                    lda     MemTestCells
+                    adda    #21
+                    tfr     a,b
+
+                    lda     #8
+                    lbsr    VT100_CursorPosition
+
+_MemTestCompleteLoop:
+                    lda     MemTestCells
+                    cmpa    #40
+                    bhs     _MemTestCompleteEnd
+
+                    lda     #'#'
+                    lbsr    PutChar
+
+                    inc     MemTestCells
+                    bra     _MemTestCompleteLoop
+
+_MemTestCompleteEnd:
+                    puls    d,x,y,u,cc
+                    rts
+
+; --------------------------------------------------------------------
+; Update memory test progress bar
+;
+MemTestProgress:
+                    pshs    d,x,y,u,cc
+
+                    tst     VT100Mode
+                    beq     _MemTestProgressClassic
+
+                    ; Mode VT100 : positionnement dans la barre
+                    lda     MemTestCells
+                    adda    #21
+                    tfr     a,b
+                    lda     #8
+                    lbsr    VT100_CursorPosition
+                    bra     _MemTestProgressOutput
+
+_MemTestProgressClassic:
+                    ; Mode classique : affichage séquentiel à gauche
+
+_MemTestProgressOutput:
+                    ; Nombre de caractères à afficher
+                    lda     MemTestStepIndex
+                    bita    #1
+                    bne     _MemTestProgress2
+                    lda     #3
+                    bra     _MemTestProgressCount
+
+_MemTestProgress2:
+                    lda     #2
+
+_MemTestProgressCount:
+                    sta     MemTestCharCount
+
+_MemTestProgressLoop:
+                    lda     #'#'
+                    lbsr    PutChar
+                    inc     MemTestCells
+                    dec     MemTestCharCount
+                    bne     _MemTestProgressLoop
+
+                    inc     MemTestStepIndex
+                    puls    d,x,y,u,cc
+                    rts
 
 ;	----------------------------------------------------------------------------------------------------
 ;	
@@ -2304,182 +2496,202 @@ Vector_reserved:
 ; --------------------------------------------------------------------
 ; VT-100 Welcome screen
 
-; --------------------------------------------------------------------
-; VT-100 Welcome screen
-; --------------------------------------------------------------------
-
 STRVT100Title:
-				; 32 espaces à gauche
-                fcc "                                "
+					; 32 espaces à gauche
+					fcc 	"                                "
 
-                ; Titre : 15 caractères
-                fcc "ALIX-32 MONITOR"
+					; Titre : 15 caractères
+					fcc 	"ALIX-32 MONITOR"
 
-                ; 33 espaces à droite
-                fcc "                                 "
+					; 33 espaces à droite
+					fcc 	"                                 "
 
-                fcc "\0"
+					fcc 	"\0"
 
 STRVT100Subtitle:
-                fcc "VT-100 TERMINAL"
-                fcc "\0"
+					fcc 	"VT-100 TERMINAL"
+					fcc 	"\0"
 
 STRVT100Info:
-                fcc "Terminal mode: VT-100 enabled\0"
+                	fcc 	"Terminal mode: VT-100 enabled\0"
 
 STRVT100HelpInfo:
-                fcc "Type HELP for available commands\0"
+                	fcc 	"Type HELP for available commands\0"
 
-; --------------------------------------------------------------------
+;	----------------------------------------------------------------------------------------------------
 ; VT-100 HELP strings
 
-STRVT100HelpHeader: fcc "                             "
-                    fcc "ALIX-32 MONITOR - HELP"
-                    fcc "                             "
-                    fcc "\0"
-STRHelpSystem:
-					fcc "SYSTEM                              "
-					fcc "\0"
-STRHelpSystemCmd:	fcc "HELP      CLS       VER       MEMSIZE\0"
+STRVT100HelpHeader: fcc 	"                             "
+                    fcc 	"ALIX-32 MONITOR - HELP"
+                    fcc 	"                             "
+                    fcc 	"\0"
+STRHelpSystem:	
+					fcc 	"SYSTEM                              "
+					fcc 	"\0"
+STRHelpSystemCmd:	fcc 	"HELP      CLS       VER      MEMSIZE\0"
 
 STRHelpMemory:
-					fcc "MEMORY                              "
-					fcc "\0"
-STRHelpMemoryCmd1:	fcc "PEEK      POKE      DUMP      COPY\0"
-STRHelpMemoryCmd2:	fcc "ORI       ANDI      BSET      BCLR\0"
+					fcc 	"MEMORY                              "
+					fcc 	"\0"
+STRHelpMemoryCmd1:	fcc 	"PEEK      POKE      DUMP      COPY\0"
+STRHelpMemoryCmd2:	fcc 	"ORI       ANDI      BSET      BCLR\0"
 
-STRHelpPrograms:
-					fcc "PROGRAMS                            "
-					fcc "\0"
-STRHelpProgramsCmd:	fcc "LIST      RUN       LOAD\0"
-STRHelpHardware:
-					fcc "HARDWARE                            "
-					fcc "\0"
-STRHelpHardwareCmd1:fcc "SETPIA    RDPIA     WRPIA\0"
-STRHelpHardwareCmd2:fcc "SW1       SW2       SW3       MEMTEST\0"
-STRHelpTerminal:
-					fcc "TERMINAL                            "
-					fcc "\0"
+STRHelpPrograms:	
+					fcc 	"PROGRAMS                            "
+					fcc 	"\0"
+STRHelpProgramsCmd:	fcc 	"LIST      RUN       LOAD\0"
+STRHelpHardware:	
+					fcc 	"HARDWARE                            "
+					fcc 	"\0"
+STRHelpHardwareCmd1:fcc 	"SETPIA    RDPIA     WRPIA\0"
+STRHelpHardwareCmd2:fcc 	"SW1       SW2       SW3      MEMTEST\0"
+STRHelpTerminal:	
+					fcc 	"TERMINAL                            "
+					fcc 	"\0"
 
 STRHelpTerminalCmd:	fcc "VT100 ON            VT100 OFF\0"
-; --------------------------------------------------------------------
-STRHelpFooter:
-                    fcc "Type a command at the ALIX> prompt.\0"
-
-STRSystemStart		fcc	"Alix32 Monitor\015\012"
-					fcc	"Favard Laurent 2012-2026\015\012"
-					fcc "\0"
-STRRamDetected:
-                	fcc "RAM detected: \0"
-
 ;	----------------------------------------------------------------------------------------------------
-STRPromptCLI		fcc	"CLI>\0"
-STRPromptVT100   	fcc "ALIX>\0"
+STRVT100BlankLine:
+                    fcc 	"                                                                                "
+                    fcb 	0
 ;	----------------------------------------------------------------------------------------------------
 
-STRNewLine			fcc	"\015\012\0"
-STRMemCalculated	fcc	"End of memory: $\0"
-STRMemSize1			fcc "Available: \0"
-STRMemSize2			fcc " bytes\015\012\0"
-STRSystemReady		fcc	"Ready\015\012\0"
-STRVersion			fcc	"Version: \0"
-STRDiagCartOk		fcc	"DiagCartridge inserted\015\012\0"
-STRAutCartOk		fcc	"AutoCartridge inserted\015\012\0"
-STRAppCartOk		fcc	"ApplCartridge inserted\015\012\0"
-STRMemTest			fcc "Test running...\015\012\0"
-STRList				fcc	"List of applications:\015\012\0"
-STRListFailed		fcc	"No applications cartridge\015\012\0"
-STRCountApp			fcc	"Count: \0"
-STRLoading			fcc	"Loading: at $\0"
-STRVT100On          fcc "ON\0"
-STRVT100Off         fcc "OFF\0"
+STRSystemStart		fcc		"Alix32 Monitor - Favard Laurent 2012-2026\015\012"
+					fcc		"Terminal mode ASCII. Type HELP\015\012"
+					fcc 	"\0"
+STRRamDetected:	
+                	fcc 	"RAM detected: \0"
+
+;	----------------------------------------------------------------------------------------------------
+STRPromptCLI		fcc		"CLI>\0"
+STRPromptVT100   	fcc 	"ALIX>\0"
+;	----------------------------------------------------------------------------------------------------
+
+STRNewLine			fcc		"\015\012\0"
+STRMemCalculated	fcc		"End of memory: $\0"
+STRMemSize1			fcc 	"Available: \0"
+STRMemSize2			fcc 	" bytes\015\012\0"
+STRSystemReady		fcc		"Ready\015\012\0"
+STRVersion			fcc		"Version: \0"
+STRDiagCartOk		fcc		"DiagCardridge inserted\015\012\0"
+STRAutCartOk		fcc		"AutoCardridge inserted\015\012\0"
+STRAppCartOk		fcc		"AppCardridge inserted\015\012\0"
+STRMemTest			fcc 	"Test running...\015\012\0"
+STRList				fcc		"List of applications:\015\012\0"
+STRListFailed		fcc		"No application cardridge\015\012\0"
+STRCountApp			fcc		"Count: \0"
+STRLoading			fcc		"Loading: at $\0"
+STRVT100On          fcc 	"ON\0"
+STRVT100Off         fcc 	"OFF\0"
 ;	----------------------------------------------------------------------------------------------------
 ; 	VT-100 DUMP screen
 
 STRVT100DumpTitle:
-                    fcc "                             "
-                    fcc "ALIX-32 MONITOR - DUMP"
-                    fcc "                             "
-                    fcc "\0"
-STRDumpHeader:
-                    fcc "ADDRESS   00 01 02 03 04 05 06 07 "
-                    fcc "08 09 0A 0B 0C 0D 0E 0F  ASCII"
-                    fcb 0
+                    fcc 	"                             "
+                    fcc 	"ALIX-32 MONITOR - DUMP"
+                    fcc 	"                             "
+                    fcc 	"\0"
+STRDumpHeader:	
+                    fcc 	"ADDRESS   00 01 02 03 04 05 06 07 "
+                    fcc 	"08 09 0A 0B 0C 0D 0E 0F  ASCII"
+                    fcb 	0
+
+; --------------------------------------------------------------------
+; VT100 MEMORY TEST screen
+STRVT100MemTestTitle:
+                    fcc 	"ALIX-32 MONITOR - MEMORY TEST"
+                    fcb 	0
+
+STRVT100MemTestLabel:
+                    fcc 	"Memory test in progress..."
+                    fcb 	0
+
+STRVT100MemTestBar:
+                    fcc 	"[........................................]"
+                    fcb 	0
+
+STRVT100MemTestPassed:
+                    fcc 	"MEMORY TEST PASSED"
+                    fcb 	0
+
+STRVT100MemTestFailed:
+                    fcc 	"MEMORY TEST FAILED"
+                    fcb 	0
 ;	----------------------------------------------------------------------------------------------------
-STRTribute          fcc "In tribute to:\015\012"
-                    fcc "Jack Tramiel 1928-2012\015\012"
-                    fcc "Steve Jobs 1955-2011\015\012"
-					fcc	"Dennis Ritchie 1941-2011\015\012"
-                    fcc "Gary Kildall 1942-1994\015\012"
-                    fcc "Nolan Bushnell\015\012"
-					fcc "Steve Wozniak\015\012"
-					fcc "And to Motorola, MOS Technology, Rockwell,...\015\012\0"
+STRTribute          fcc 	"In tribute to:\015\012"
+                    fcc 	"Jack Tramiel 1928-2012\015\012"
+                    fcc 	"Steve Jobs 1955-2011\015\012"
+					fcc		"Dennis Ritchie 1941-2011\015\012"
+                    fcc 	"Gary Kildall 1942-1994\015\012"
+                    fcc 	"Nolan Bushnell\015\012"
+					fcc 	"Steve Wozniak\015\012"
+					fcc 	"And to Motorola, MOS Technology, Rockwell,...\015\012\0"
                     
 ;	----------------------------------------------------------------------------------------------------
-STRSorry            fcc	"Sorry ?\015\012\0"
-STRSyntErr       	fcc	"Syntax error\015\012\0"
-STRDone				fcc	"READY\015\012\0"
-STRHow				fcc	"How ?\015\012\0"
-STRWhat				fcc	"What ?\015\012\0"
-STRFailed			fcc	"Failed\015\012\0"
+STRSorry            fcc		"Sorry ?\015\012\0"
+STRSyntErr       	fcc		"Syntax error\015\012\0"
+STRDone				fcc		"READY\015\012\0"
+STRHow				fcc		"How ?\015\012\0"
+STRWhat				fcc		"What ?\015\012\0"
+STRFailed			fcc		"Failed\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
-system_irq			fcc	"IRQ !015\012\0"
-system_firq			fcc	"FIRQ !\015\012\0"
-system_nmi			fcc	"NMI !\015\012\0"
-system_sw1			fcc	"SW1 !\015\012\0"
-system_sw2			fcc	"SW2 !\015\012\0"
-system_sw3			fcc	"SW3 !\015\012\0"
+system_irq			fcc		"IRQ !015\012\0"
+system_firq			fcc		"FIRQ !\015\012\0"
+system_nmi			fcc		"NMI !\015\012\0"
+system_sw1			fcc		"SW1 !\015\012\0"
+system_sw2			fcc		"SW2 !\015\012\0"
+system_sw3			fcc		"SW3 !\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Classic terminal mode HELP
-STRHelp				fcc "HELP/? : Commands list\015\012"
-                    fcc "CLS    : CLear Screen\015\012"
-					fcc	"VER    : VERsion\015\012"
-					fcc	"MEMSIZE: Memory size\015\012"
-					fcc	"LIST   : LIST contents of App Cartridge\015\012"
-					fcc "RUN    : RUN <AE> Run a program\015\012"
-					fcc "LOAD   : LOAD <AE> Load a program\015\012"
-					fcc	"PEEK   : READ <AE>\015\012"
-					fcc	"POKE   : WRITE <byte>,<AE>\015\012"
-					fcc	"DUMP   : DUMP <byte>,<AE>\015\012"
-					fcc	"COPY   : COPY <byte>,<SAE>,<DAE>\015\012"
-					fcc	"ORI    : ORI <mask>,<AE>\015\012"
-					fcc	"ANDI   : ANDI <mask>,<AE>\015\012"
-					fcc	"BSET   : BSET [0-7],<AE>\015\012"
-					fcc	"BCLR   : BCLR [0-7],<AE>\015\012"
-					fcc	"SETPIA : PIA set A/B,[I/O]\015\012"
-					fcc	"RDPIA  : PIA Read A/B\015\012"
-					fcc	"WRPIA  : PIA Write <byte>,A/B\015\012"
-					fcc	"SW1/2/3: SW interrupt\015\012"
-					fcc	"MEMTEST: MEMory TEST\015\012"
-					fcc	"VT100  : VT100 ON or OFF\015\012"
-					fcc "\0"
+STRHelp				fcc 	"HELP/? : Commands list\015\012"
+                    fcc 	"CLS    : CLear Screen\015\012"
+					fcc		"VER    : VERsion\015\012"
+					fcc		"MEMSIZE: Memory size\015\012"
+					fcc		"LIST   : LIST contents of App Cartridge\015\012"
+					fcc 	"RUN    : RUN <AE> Run a program\015\012"
+					fcc 	"LOAD   : LOAD <AE> Load a program\015\012"
+					fcc		"PEEK   : READ <AE>\015\012"
+					fcc		"POKE   : WRITE <byte>,<AE>\015\012"
+					fcc		"DUMP   : DUMP <byte>,<AE>\015\012"
+					fcc		"COPY   : COPY <byte>,<SAE>,<DAE>\015\012"
+					fcc		"ORI    : ORI <mask>,<AE>\015\012"
+					fcc		"ANDI   : ANDI <mask>,<AE>\015\012"
+					fcc		"BSET   : BSET [0-7],<AE>\015\012"
+					fcc		"BCLR   : BCLR [0-7],<AE>\015\012"
+					fcc		"SETPIA : PIA set A/B,[I/O]\015\012"
+					fcc		"RDPIA  : PIA Read A/B\015\012"
+					fcc		"WRPIA  : PIA Write <byte>,A/B\015\012"
+					fcc		"SW1/2/3: SW interrupt\015\012"
+					fcc		"MEMTEST: MEMory TEST\015\012"
+					fcc		"VT100  : VT100 ON or OFF\015\012"
+					fcc 	"\0"
 
 ;	----------------------------------------------------------------------------------------------------
-CMDHelp				fcc "?\0"
-CMDHelp2			fcc "HELP\0"
-CMDVersion			fcc "VER\0"
-CMDMemSize			fcc	"MEMSIZE\0"
-CMDClear			fcc "CLS\0"
-CMDList				fcc "LIST\0"
-CMDRun				fcc "RUN\0"
-CMDRead				fcc "PEEK\0"
-CMDWrite			fcc "POKE\0"
-CMDSw1				fcc "SW1\0"
-CMDSw2				fcc "SW2\0"
-CMDSw3				fcc "SW3\0"
-CMDOri				fcc "ORI\0"
-CMDAndi				fcc "ANDI\0"
-CMDBset				fcc "BSET\0"
-CMDBclr				fcc "BCLR\0"
-CMDDump				fcc "DUMP\0"
-CMDCopy				fcc "COPY\0"
-CMDPIADR			fcc	"SETPIA\0"
-CMDPIARD			fcc	"RDPIA\0"
-CMDPIAWR			fcc	"WRPIA\0"
-CMDMemTest			fcc "MEMTEST\0"
-CMDLoad				fcc "LOAD\0"
-CMDVT100            fcc "VT100\0"
-CMDTribute          fcc "THANKS\0"
+CMDHelp				fcc 	"?\0"
+CMDHelp2			fcc 	"HELP\0"
+CMDVersion			fcc 	"VER\0"
+CMDMemSize			fcc		"MEMSIZE\0"
+CMDClear			fcc 	"CLS\0"
+CMDList				fcc 	"LIST\0"
+CMDRun				fcc 	"RUN\0"
+CMDRead				fcc 	"PEEK\0"
+CMDWrite			fcc 	"POKE\0"
+CMDSw1				fcc 	"SW1\0"
+CMDSw2				fcc 	"SW2\0"
+CMDSw3				fcc 	"SW3\0"
+CMDOri				fcc 	"ORI\0"
+CMDAndi				fcc 	"ANDI\0"
+CMDBset				fcc 	"BSET\0"
+CMDBclr				fcc 	"BCLR\0"
+CMDDump				fcc 	"DUMP\0"
+CMDCopy				fcc 	"COPY\0"
+CMDPIADR			fcc		"SETPIA\0"
+CMDPIARD			fcc		"RDPIA\0"
+CMDPIAWR			fcc		"WRPIA\0"
+CMDMemTest			fcc 	"MEMTEST\0"
+CMDLoad				fcc 	"LOAD\0"
+CMDVT100            fcc 	"VT100\0"
+CMDTribute          fcc 	"THANKS\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Jmp table for CLI commands
 DispatchCommands	fdb 	CMDHelp
