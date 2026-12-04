@@ -41,9 +41,20 @@ struct ContentView: View {
 
             Divider()
 
-            AlixTerminalView(controller: controller)
-                .frame(maxWidth: .infinity,
-                       maxHeight: .infinity)
+            ZStack {
+                Color( .black
+//                    red: 0.02,
+//                    green: 0.06,
+//                    blue: 0.02
+                )
+
+                AlixTerminalView(controller: controller)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            
+//            AlixTerminalView(controller: controller)
+//                .frame(maxWidth: .infinity,
+//                       maxHeight: .infinity)
         }
         .frame(minWidth: 800, minHeight: 500)
     }

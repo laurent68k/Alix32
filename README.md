@@ -97,30 +97,40 @@ Make CocoBasic.bin :
 
 CocoBasic.bin file produced is ready for your EEPROM burner with the correct size of 16384 bytes for a 16kB device.
 
-## EKMonitor16kB ROM
+## Alix32Mon ROM
 
-EKMonitor16kB is my own monitor in 6809 assembly language. Currently, comming from my first project RedBoard-1.
+Alix32Mon is my own monitor in 6809 assembly language. Currently, comming from my first project RedBoard-1.
 
 Make EKMonitor.bin :
 
 - Open a BASH terminal 
-- Enter to the folder EKMonitor16kB
-- Type: $ ./i6809asm EK6809Monitor.asm -bin
-- This will produce a EK6809Monitor.bin file
+- Enter to the folder Alix32Mon
+- Type: $ ./i6809asm Alix32Mon.asm -bin
+- This will produce a Alix32Mon.bin file
 
-EK6809Monitor.bin file produced is ready for your EEPROM burner with the correct size of 16384 bytes for a 16kB chip.
+Alix32Mon.bin file produced is ready for your EEPROM burner with the correct size of 16384 bytes for a 16KB chip.
 
 ## i6809asm
 
-This program is the 6809 assembler running on macOS used to assemble the source code of CocoBasic and EKMonitor. It is derivated from the AS9 of the Grant's page. 
+This program is the 6809 assembler running on macOS used to assemble the source code of CocoBasic and EKMonitor. It is derivated from the AS9 of the Grant's page.
 
 I put a copy of this i6809asm executable in each folder CocoBasic and EKMonitor. The i6809 assembler source code is available in my Github. Currently it is adapted to Xcode 16.2.
 
-## EKEmulator
+## EKEmulator: Deprecated
 
-EKEmulator is my own personnal emulator developed to run CocoBasic or EKMonitor ROM. This program run only on macOS and has been code in Objective-C.
+EKEmulator was my own personnal emulator developed in Objective-C.
 
 This emulator has been updated to Xcode 16.2 and macOS Sequoia (15.5).
+
+## New Emulator: Alix32Emulator
+
+Based on 6809 and 6502 C++ Core, using SwiftTerm, it can run my Alix32Mon.
+
+See:
+
+https://github.com/raybellis/usim
+https://github.com/migueldeicaza/SwiftTerm
+
 
 ## Terminal with Screen and Putty
 

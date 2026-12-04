@@ -11,7 +11,9 @@ import SwiftTerm
 @Observable
 class EmulatorController: NSObject, USIMSerialDelegate {
     
-    private let FIRMWARE_NAME = "Alix32-Mon"
+    private let FIRMWARE_NAME = "Alix32Mon"
+    //private let FIRMWARE_NAME = "CocoBasic"
+    
     weak var terminalView: TerminalView?
     private let usim = USIMBridge()
     private var runTimer: Timer?

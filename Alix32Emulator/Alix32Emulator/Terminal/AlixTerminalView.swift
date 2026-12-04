@@ -18,7 +18,15 @@ struct AlixTerminalView: NSViewRepresentable {
     }
     
     func makeNSView(context: Context) -> TerminalView {
-        let terminal = TerminalView(frame: .zero)
+        
+        let options = TerminalOptions(
+                cols: 80,
+                rows: 24,
+                termName: "vt100"
+            )
+        
+        let terminal = TerminalView(frame: .zero, font: nil, options: options)
+        
         
         // Attacher le délégué pour capter le clavier et les événements du terminal
         terminal.terminalDelegate = context.coordinator
@@ -32,6 +40,10 @@ struct AlixTerminalView: NSViewRepresentable {
         terminal.nativeBackgroundColor = decBackground
         terminal.caretColor = decGreen
         
+        // Taille correspondant exactement à 80 x 24
+        let optimalSize = terminal.getOptimalFrameSize()
+        terminal.setFrameSize(optimalSize.size)
+        
         controller.terminalView = terminal
         
         // Donner automatiquement le focus clavier au terminal au lancement
@@ -39,14 +51,20 @@ struct AlixTerminalView: NSViewRepresentable {
             terminal.window?.makeFirstResponder(terminal)
         }
         
-        // Note : l'ordre standard ANSI/VT100 est \r\n
-//        terminal.feed(text: "ALIX-32 EMULATOR\r\n")
-//        terminal.feed(text: "Motorola 6809 - Ready\r\n")
-//        terminal.feed(text: "Alix-Mon not loaded.\r\n")
-
         return terminal
     }
 
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        nsView: TerminalView,
+        context: Context
+    ) -> CGSize? {
+
+        let optimalSize = nsView.getOptimalFrameSize()
+
+        return optimalSize.size
+    }
+    
     func updateNSView(_ nsView: TerminalView, context: Context) {
     }
     

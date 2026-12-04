@@ -18,7 +18,7 @@
 RomStart	    EQU	    $C000
 ROMVectors		EQU	    $FFF0
 
-UART      EQU  $A000           
+UART      EQU  $BC00           
 RECEV     EQU  UART+1          
 TRANS     EQU  UART+1          
 USTAT     EQU  UART            
