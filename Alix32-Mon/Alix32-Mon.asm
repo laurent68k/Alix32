@@ -2495,7 +2495,7 @@ Vectors:
 ; $BC10 - $BC1F.....16 bytes...../CSC64.............UART-2 Optionnal
 ; $BC20 - $BC2F.....16 bytes...../CSPIA.............PIA
 ; $BC30 - $BC3F.....16 bytes...../CSPTM.............PTM
-; $BC40 - $BF3F.....768 bytes....Not decoded
+; $BC40 - $BEFF.....704 bytes....Not decoded
 ; $BF00 - $BF3F.....64 bytes...../CSFREE0...........Free 0
 ; $BF40 - $BF7F.....64 bytes...../CSFREE1...........Free 1
 ; $BF80 - $BFBF.....64 bytes...../CSFREE2...........Free 2
@@ -2517,7 +2517,7 @@ Vectors:
 ; BF40 +----------------------+
 ;      | FREE0  /CSFREE0      |
 ; BF00 +----------------------+
-; BF3F |                      |
+; BEFF |                      |
 ;      |                      |
 ;      |   Free area          |
 ; BC40 |                      |
