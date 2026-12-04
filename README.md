@@ -13,7 +13,7 @@ This project is the continuation of RedBoard-1, a 6809-based SBC. The difference
 - Optional second GAL 16V8 to generate a cartdridge /CSCARD
 - 4 expansions slots
 
-# A name
+# Why this name ?
 
 "Alix-32" is now the name of this project, drawn from the French language for "Appareil Léger d'Informatique eXpérimentale", a nod to the French clone computer of the Tandy Radio Shack MC-1 named "Alice".
 
@@ -52,74 +52,39 @@ See: https://en.wikipedia.org/wiki/Matra_Alice
 |\$BC10-\$BC1F|16 bytes | /CSC64   | UART-2 Optionnal                                         |
 |\$BC20-\$BC2F|16 bytes | /CSPIA   | PIA                                                      |
 |\$BC30-\$BC3F|16 bytes | /CSPTM   | PTM Optionnal                                            |
-|\$BC40-\$BEFF|704 bytes|          | Not decoded (*)                                          |
+|\$BC40-\$BEFF|704 bytes|          | Not decoded                                              |
 |\$BF00-\$BF3F|64 bytes | /CSFREE0 | Not used, Free 0                                         |
 |\$BF40-\$BF7F|64 bytes | /CSFREE1 | Not used, Free 1                                         |
 |\$BF80-\$BFBF|64 bytes | /CSFREE2 | Not used, Free 2                                         |
 |\$BFC0-\$BFFF|64 bytes | /CSFREE3 | Not used, Free 3                                         |
 |\$C000-\$FFFF|16 KB    | /CSROM   | ROM                                                      |
 
-
 (*) Will be partially decoded with a second GAL and a monitor ready to use a part of this space for cardridge.
-
-FFFF +----------------------+
-     |        ROM           |
-C000 |      /CSROM          |
-     +----------------------+
-BFFF +----------------------+
-     | FREE3  /CSFREE3      |
-BFC0 +----------------------+
-     | FREE2  /CSFREE2      |
-BF80 +----------------------+
-     | FREE1  /CSFREE1      |
-BF40 +----------------------+
-     | FREE0  /CSFREE0      |
-BF00 +----------------------+
-BF3F |                      |
-     |                      |
-     |   Free area          |
-BC40 |                      |
-BC3F +----------------------+
-     | PTM    /CSPTM        |  PTM 6840
-BC30 +----------------------+
-     | PIA    /CSPIA        |  PIA 6821
-BC20 +----------------------+
-     | C64    /CSC64        |  UART 6850 2 Optionnal.
-BC10 +----------------------+
-     | USB    /CSUSB        |  UART 6850 1
-BC00 +----------------------+
-BBFF |                      |
-     |   Not decoded        |
-8000 |                      |
-7FFF +----------------------+
-     |                      |
-0000 | RAM      /CSRAM      |
-     +----------------------+
 
 ## Glue logic
 
 - A PLD 22V10 Logic is used to decode the address bus with a range of 12 bits A15...A4 and provide all necessary /CS.
 - The second GAL 16V8 can be used to decode the cartdridge space optionnally. I you don't want that, do not install it and ignore in your monitor anything about this space.
 
-## Extend memory map with cardridge
+## Extended memory map with cardridge
 
-- The second optional GAL/PAL 16V8 allows to drive a new /CS for the cardridge port. In this case, I choose to add 4Kb.
+- The second optional GAL/PAL 16V8 allows to drive a new /CS for the cardridge port. In this case, I have chosen to add 4Kb.
 
-     ...
-     |                      |
-BC10 +----------------------+
-     | USB    /CSUSB        |  UART 6850 1
-BC00 +----------------------+
-BBFF |                      |
-9000 |   Not decoded        |
-     +----------------------+
-8FFF |                      |
-     |     CARDRIDGE        |  CARD 4Kb added
-8000 |                      |
-7FFF +----------------------+
-     |                      |
-0000 | RAM      /CSRAM      |
-     +----------------------+
+|Addresses    |Size     |Signal    |Description                                               |
+|-------------|---------|----------|----------------------------------------------------------|
+|\$0000-\$7FFF|32 KB    | /CSRAM   | RAM                                                      |
+|\$8000-\$8FFF|4 KB     | /CSCARD  | With second GAL 16V8: Cardridge                          |
+|\$9000-\$BBFF|11 KB    |          | Not decoded                                              |
+|\$BC00-\$BC0F|16 bytes | /CSUSB   | UART-1 USB for Terminal connection                       |
+|\$BC10-\$BC1F|16 bytes | /CSC64   | UART-2 Optionnal                                         |
+|\$BC20-\$BC2F|16 bytes | /CSPIA   | PIA                                                      |
+|\$BC30-\$BC3F|16 bytes | /CSPTM   | PTM Optionnal                                            |
+|\$BC40-\$BEFF|704 bytes|          | Not decoded (*)                                          |
+|\$BF00-\$BF3F|64 bytes | /CSFREE0 | Not used, Free 0                                         |
+|\$BF40-\$BF7F|64 bytes | /CSFREE1 | Not used, Free 1                                         |
+|\$BF80-\$BFBF|64 bytes | /CSFREE2 | Not used, Free 2                                         |
+|\$BFC0-\$BFFF|64 bytes | /CSFREE3 | Not used, Free 3                                         |
+|\$C000-\$FFFF|16 KB    | /CSROM   | ROM                                                      |
 
 ## CocoBasic ROM
 
