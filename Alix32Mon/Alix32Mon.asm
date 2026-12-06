@@ -144,6 +144,8 @@ promptLine			rmb PRTLINE_SIZE							;	CLI line buffer
 VT100Mode           rmb 1                                  		; 	VT-100 terminal interface. 0 = disabled, 1 = enabled
 DumpLineAddress     rmb 2      									; 	Start address of current line
 DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
+DumpRemaining       rmb 2      									; 	Number of bytes left to display
+DumpPageLines       rmb 1      									; 	Lines displayed on the current VT100 page
 MemTestNext         rmb 2      ; Adresse du prochain seuil de progression
 MemTestStep         rmb 2      ; Taille d'un intervalle
 MemTestCells        rmb 1      ; Nombre de caractères déjà affichés
@@ -314,11 +316,11 @@ MemCheckEnd:
 					;	Display the count of available Application and execute their init code if any
 RetAutoCart2:		lda		MagicCartHigh
 					cmpa	#'A'
-					bne		NoCartApp
+					bne		Mainloop
 					
 					lda		MagicCartLow
 					cmpa	#'P'
-					bne		NoCartApp
+					bne		Mainloop
 					
 					ldx		#STRAppCartOk
 					lbsr	WriteString
@@ -360,17 +362,7 @@ _mnAppLoopEnd:		ldx		#STRCountApp
 					
 					ldx		#STRNewLine
 					lbsr	WriteString
-
-                    ;puls    a					
-                    ;lbsr	WriteHexByte
-					;ldx		#STRNewLine
-					;lbsr	WriteString
-
-					;	Ready
-NoCartApp:			ldx		#STRSystemReady
-					lbsr	WriteString
-													
-					
+																	
 ;	----------------------------------------------------------------------------------------------------
 ;   Monitor Main loop to handle interaction with user
 ;	Command Line Interpreter
@@ -466,11 +458,19 @@ _mnVT100On:         leas    2,s                     ; discard saved X
 
                     ; Welcome screen - 80 columns x 24 rows
                     
-                    ; Main title - centered, reverse video
-                    lda     #0             ; Row 0
+                    ; Main title - centered on a full-width reverse video line
+                    lbsr    VT100_ReverseOn
+                    lda     #0
                     ldb     #0
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100BlankLine
+                    lbsr    WriteString
+                    lda     #0
+                    ldb     #32
+                    lbsr    VT100_CursorPosition
                     ldx     #STRVT100Title
-                    lbsr    VT100_WriteReverseAt
+                    lbsr    WriteString
+                    lbsr    VT100_ReverseOff
 
                     ; Terminal type - centered
                     lda     #1             ; Row 1
@@ -478,14 +478,8 @@ _mnVT100On:         leas    2,s                     ; discard saved X
 					ldx     #STRVT100Subtitle
 					lbsr    VT100_WriteAt
 
-                    ; Terminal information
-                    lda     #3              ; Row 3
-                    ldb     #0
-                    ldx     #STRVT100Info
-                    lbsr    VT100_WriteAt
-
                     ; Help information
-                    lda     #4              ; Row 4
+                    lda     #3              ; Row 4
                     ldb     #0
                     ldx     #STRVT100HelpInfo
                     lbsr    VT100_WriteAt
@@ -498,16 +492,7 @@ _mnVT100On:         leas    2,s                     ; discard saved X
                     lbra    Mainloop
 
 _mnVT100Off:        clr     VT100Mode
-				
-                    ldx     #STRDone
-                    lbsr    WriteString
-
                     lbra    Mainloop
-;	----------------------------------------------------------------------------------------------------
-;	HELP Command
-mnTribute:			ldx		#STRTribute
-					lbsr	WriteString
-                	lbra	Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	VER Command
 mnVersion:			ldx		#STRVersion
@@ -707,19 +692,58 @@ mnRead:				lbsr	SkipSpace					;	skip space from current X
 					lbsr	ReadHexFromString			;	read hexa value pointed by X and store it to D
 					tfr		d,x							;	store D in X
 					
-					lda		#'$'						;	symbol for data to display
+					lda		#'$'						;	hex value prefix
 					lbsr	PutChar						;	display
 					lda		,x							;	load A with the content at the X address
+					sta		save_count
 					lbsr	WriteHexByte				;	display A
 					
                                             
 					lda		#' '						;	separator
 					lbsr	PutChar						;	display					
                         
-					lda		#'b'						;	symbol for data to display
+					lda		#'%'						;	binary value prefix
 					lbsr	PutChar						;	display
-					lda		,x							;	load A with the content at the X address
+					lda		save_count
 					lbsr	WriteBinByte				;	display A
+
+					lda		#' '						;	decimal value prefix
+					lbsr	PutChar
+					lda		#'d'
+					lbsr	PutChar
+
+					clra
+					ldb		save_count
+					std		decimalbuffer+2
+					clr		decimalbuffer
+					clr		decimalbuffer+1
+					ldx		#decimalbuffer
+					lbsr	WriteDecimalBytes
+
+					lda		#' '						;	octal value prefix
+					lbsr	PutChar
+					lda		#'o'
+					lbsr	PutChar
+
+					lda		save_count
+					lsra
+					lsra
+					anda	#3
+					adda	#'0'
+					lbsr	PutChar
+
+					lda		save_count
+					lsra
+					lsra
+					lsra
+					anda	#7
+					adda	#'0'
+					lbsr	PutChar
+
+					lda		save_count
+					anda	#7
+					adda	#'0'
+					lbsr	PutChar
 							
 					ldx		#STRNewLine
                 	lbsr	WriteString	
@@ -748,8 +772,6 @@ _mnWrite2:			lbsr	SkipSpace					;	skip space from current X
 					puls	b
 					stb		0,x
 					
-					ldx		#STRDone
-					lbsr	WriteString
 					lbra	Mainloop
 					
 ;	----------------------------------------------------------------------------------------------------
@@ -757,7 +779,7 @@ _mnWrite2:			lbsr	SkipSpace					;	skip space from current X
 ;	----------------------------------------------------------------------------------------------------
 mnDump:				lbsr	SkipSpace					;	skip space from current X				
 					lbsr	ReadHexFromString			;	read hexa value = count and store it to D
-					stb		save_count					;	only LSB in B will be used
+					std		DumpRemaining
 					
 					lda		,x+							;	check the separator
 					cmpa	#','
@@ -778,12 +800,12 @@ _mnDump2:			lbsr	SkipSpace					;	skip space from current X
 
                     ; Original DUMP implementation Terminal ASCII mode
 
-_mnDump3:			ldb		save_count					;	reload the count
-					cmpb	#0
+_mnDump3:			ldd		DumpRemaining
+					cmpd	#$0000
 					beq		_mnDumpDone
 					
-					decb								;	decrement count in B
-					stb		save_count					;	save count
+					subd	#1								;	decrement count
+					std		DumpRemaining
 						
 					lda		#'$'						;	symbol for data to display
 					lbsr	PutChar						;	display
@@ -834,16 +856,14 @@ _mnDump5:			ldx		#STRNewLine
 					leay	1,y							;	next value
 					bra		_mnDump3
 					
-_mnDumpDone:		ldx		#STRDone
-					lbsr	WriteString
-					lbra	Mainloop					
+_mnDumpDone:		lbra	Mainloop					
 
 ; 
 ; DUMP command - terminal-mode tabular display
 ;
 ; Input:
 ;   Y = Start address
-;   save_count = Number of bytes to display
+;   DumpRemaining = Number of bytes left to display
 ;
 ; 16 bytes per line
 
@@ -851,11 +871,34 @@ _mnDumpVT100:
 
                     ; Clear screen
 					lbsr    VT100_ClearScreen
-                    ; Title - row 0, full width reverse video
+                    clr     DumpPageLines
+
+                    ; Keep the title outside the scrolling region
+                    lbsr    VT100_SendCSI
+                    lda     #'2'
+                    lbsr    PutChar
+                    lda     #';'
+                    lbsr    PutChar
+                    lda     #'2'
+                    lbsr    PutChar
+                    lda     #'4'
+                    lbsr    PutChar
+                    lda     #'r'
+                    lbsr    PutChar
+
+                    ; Title - centered on a full-width reverse video line
+                    lbsr    VT100_ReverseOn
                     lda     #0
                     ldb     #0
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100BlankLine
+                    lbsr    WriteString
+                    lda     #0
+                    ldb     #29
+                    lbsr    VT100_CursorPosition
                     ldx     #STRVT100DumpTitle
-                    lbsr    VT100_WriteReverseAt
+                    lbsr    WriteString
+                    lbsr    VT100_ReverseOff
 
                     ; Memory dump header - row 2
                     lda     #2
@@ -869,7 +912,7 @@ _mnDumpVT100:
                     lbsr    WriteString
 
                     ; No data to display?
-                    tst     save_count
+                    ldd     DumpRemaining
                     lbeq    _mnDumpVT100Done
 
 _mnDumpVT100Line:
@@ -878,12 +921,15 @@ _mnDumpVT100Line:
                     sty     DumpLineAddress
 
                     ; Determine number of valid bytes (max 16)
-                    lda     save_count
-                    cmpa    #16
-                    bls     _mnDumpVT100Count
+                    ldd     DumpRemaining
+                    cmpd    #16
+                    bls     _mnDumpVT100SmallCount
 
                     lda     #16
+                    bra     _mnDumpVT100Count
 
+_mnDumpVT100SmallCount:
+                    tfr     b,a
 _mnDumpVT100Count:
 
                     sta     DumpLineCount
@@ -1007,20 +1053,64 @@ _mnDumpVT100NextLine:
                     lbsr    WriteString
 
                     ; Decrease remaining byte count
-                    lda     save_count
-                    suba    DumpLineCount
-                    sta     save_count
+                    ldd     DumpRemaining
+                    subb    DumpLineCount
+                    sbca    #0
+                    std     DumpRemaining
 
                     ; Advance address by 16 bytes
                     leay    16,y
 
-                    tst     save_count
-                    lbne    _mnDumpVT100Line
+                    ldd     DumpRemaining
+                    lbeq    _mnDumpVT100Done
+
+                    inc     DumpPageLines
+                    lda     DumpPageLines
+                    cmpa    #20
+                    bhs     _mnDumpVT100Pause
+                    lbra    _mnDumpVT100Line
+
+_mnDumpVT100Pause:
+                    ; Pause after 20 displayed lines
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbsr    VT100_EraseToEndOfLine
+                    ldx     #STRDumpContinuePrompt
+                    lbsr    WriteString
+
+_mnDumpVT100Wait:
+                    lbsr    GetCharUntil
+                    cmpa    #' '
+                    beq     _mnDumpVT100Continue
+                    cmpa    #'Q'
+                    beq     _mnDumpVT100Quit
+                    bra     _mnDumpVT100Wait
+
+_mnDumpVT100Continue:
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbsr    VT100_EraseToEndOfLine
+                    clr     DumpPageLines
+                    lbra    _mnDumpVT100Line
+
+_mnDumpVT100Quit:
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbsr    VT100_EraseToEndOfLine
+                    bra     _mnDumpVT100Done
 
 _mnDumpVT100Done:
 
-                    ldx     #STRDone
-                    lbsr    WriteString
+                    ; Restore the default scrolling region and command prompt row
+                    lbsr    VT100_SendCSI
+                    lda     #'r'
+                    lbsr    PutChar
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
 
                     lbra    Mainloop
 
@@ -1070,9 +1160,7 @@ _mnCopy4:			cmpb	#0
 					leax	1,x
 					bra		_mnCopy4
 					
-_mnCopyDone:		ldx		#STRDone
-					lbsr	WriteString
-					lbra	Mainloop					
+_mnCopyDone:		lbra	Mainloop					
 
 ;	----------------------------------------------------------------------------------------------------
 ;	ORI Command
@@ -1097,9 +1185,7 @@ _mnOri2:			lbsr	SkipSpace					;	skip space from current X
 					orb		,x
 					stb		,x
 					
-                	ldx		#STRDone
-					lbsr	WriteString
-					lbra	Mainloop
+                	lbra	Mainloop
 
 ;	----------------------------------------------------------------------------------------------------
 ;	ANDI Command
@@ -1123,9 +1209,7 @@ _mnAndi2:			lbsr	ReadHexFromString			;	read hexa adr value pointed by X and stor
 					andb	,x
 					stb		,x
 					
-                	ldx		#STRDone
-					lbsr	WriteString
-					lbra	Mainloop
+                	lbra	Mainloop
 					
 ;	----------------------------------------------------------------------------------------------------
 ;	SW1 Command
@@ -1175,10 +1259,6 @@ _mnBset3:			cmpa	#0
 _mnBset4:          	orb		,x							;	B= B OR (x) 
 					stb		,x							;	(x) = B
 
-					ldx		#STRDone
-					lbsr	WriteString
-					lbra	Mainloop
-
 					lbra	Mainloop
 
 ;	----------------------------------------------------------------------------------------------------
@@ -1217,10 +1297,6 @@ _mnBclr3:			cmpa	#0
 					
 _mnBclr4:          	andb	,x							;	B = B AND (x) 
 					stb		,x							;	(x) = B
-
-					ldx		#STRDone
-					lbsr	WriteString
-					lbra	Mainloop
 
 					lbra	Mainloop
 
@@ -1275,8 +1351,6 @@ mnPiadr5:			lda		#$FB						;	clear bit DDR to access to DDR register
 					ora		[Pia_CR]
 					sta		[Pia_CR]
 					
-					ldx		#STRDone
-					lbsr	WriteString
                     lbra	Mainloop
 					
 mnPiadr6:			ldx		#STRWhat					;	Misunderstood: isn't port A or B....
@@ -1347,10 +1421,7 @@ _mnPiawr2:			lbsr	SkipSpace					;	skip space from current X
 					
 _mnPiawr3:			ldy		#PiaORA
 
-_mnPiawr4:			stb		0,y							;	B already contains the value to write
-					
-					ldx		#STRDone
-					lbsr	WriteString
+_mnPiawr4:			stb		0,y							;	B already contains the value to write				
                     lbra	Mainloop
 					
 _mnPiawr5:			ldx		#STRWhat
@@ -1441,11 +1512,19 @@ _mnClearEnd:        lbra    Mainloop
 VT100_DisplayHelp:
                     lbsr    VT100_ClearScreen
 
-                    ; Header - full width reverse video
+                    ; Header - centered on a full-width reverse video line
+                    lbsr    VT100_ReverseOn
                     lda     #0
                     ldb     #0
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100BlankLine
+                    lbsr    WriteString
+                    lda     #0
+                    ldb     #29
+                    lbsr    VT100_CursorPosition
                     ldx     #STRVT100HelpHeader
-                    lbsr    VT100_WriteReverseAt
+                    lbsr    WriteString
+                    lbsr    VT100_ReverseOff
 
                     ; SYSTEM - left column
                     lda     #2
@@ -2259,9 +2338,6 @@ _MMSuccessClassic:
                     ldx     #STRNewLine
                     lbsr    WriteString
 
-                    ldx     #STRDone
-                    lbsr    WriteString
-
 _MMSuccessEnd:
                     puls    a,b,x
                     rts
@@ -2435,9 +2511,6 @@ _LoadCodeSerial1:	cmpx	#$0000
 _LoadCodeSerial2:	ldx		#STRNewLine
 					lbsr	WriteString
                     
-                    ldx		#STRDone
-					lbsr	WriteString
-					
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
@@ -2497,23 +2570,12 @@ Vector_reserved:
 ; VT-100 Welcome screen
 
 STRVT100Title:
-					; 32 espaces à gauche
-					fcc 	"                                "
-
-					; Titre : 15 caractères
 					fcc 	"ALIX-32 MONITOR"
-
-					; 33 espaces à droite
-					fcc 	"                                 "
-
 					fcc 	"\0"
 
 STRVT100Subtitle:
 					fcc 	"VT-100 TERMINAL"
 					fcc 	"\0"
-
-STRVT100Info:
-                	fcc 	"Terminal mode: VT-100 enabled\0"
 
 STRVT100HelpInfo:
                 	fcc 	"Type HELP for available commands\0"
@@ -2521,10 +2583,7 @@ STRVT100HelpInfo:
 ;	----------------------------------------------------------------------------------------------------
 ; VT-100 HELP strings
 
-STRVT100HelpHeader: fcc 	"                             "
-                    fcc 	"ALIX-32 MONITOR - HELP"
-                    fcc 	"                             "
-                    fcc 	"\0"
+STRVT100HelpHeader: fcc 	"ALIX-32 MONITOR - HELP\0"
 STRHelpSystem:	
 					fcc 	"SYSTEM                              "
 					fcc 	"\0"
@@ -2549,15 +2608,15 @@ STRHelpTerminal:
 					fcc 	"TERMINAL                            "
 					fcc 	"\0"
 
-STRHelpTerminalCmd:	fcc "VT100 ON            VT100 OFF\0"
+STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
 ;	----------------------------------------------------------------------------------------------------
 STRVT100BlankLine:
                     fcc 	"                                                                                "
                     fcb 	0
 ;	----------------------------------------------------------------------------------------------------
 
-STRSystemStart		fcc		"Alix32 Monitor - Favard Laurent 2012-2026\015\012"
-					fcc		"Terminal mode ASCII. Type HELP\015\012"
+STRSystemStart		fcc		"Alix32 Monitor - Favard L. 2012-2026\015\012"
+					fcc		"Type HELP\015\012"
 					fcc 	"\0"
 STRRamDetected:	
                 	fcc 	"RAM detected: \0"
@@ -2571,7 +2630,6 @@ STRNewLine			fcc		"\015\012\0"
 STRMemCalculated	fcc		"End of memory: $\0"
 STRMemSize1			fcc 	"Available: \0"
 STRMemSize2			fcc 	" bytes\015\012\0"
-STRSystemReady		fcc		"Ready\015\012\0"
 STRVersion			fcc		"Version: \0"
 STRDiagCartOk		fcc		"DiagCardridge inserted\015\012\0"
 STRAutCartOk		fcc		"AutoCardridge inserted\015\012\0"
@@ -2587,10 +2645,9 @@ STRVT100Off         fcc 	"OFF\0"
 ; 	VT-100 DUMP screen
 
 STRVT100DumpTitle:
-                    fcc 	"                             "
-                    fcc 	"ALIX-32 MONITOR - DUMP"
-                    fcc 	"                             "
-                    fcc 	"\0"
+                    fcc 	"ALIX-32 MONITOR - DUMP\0"
+STRDumpContinuePrompt:
+                    fcc 	"SPACE: CONTINUE  Q: QUIT\0"
 STRDumpHeader:	
                     fcc 	"ADDRESS   00 01 02 03 04 05 06 07 "
                     fcc 	"08 09 0A 0B 0C 0D 0E 0F  ASCII"
@@ -2599,38 +2656,22 @@ STRDumpHeader:
 ; --------------------------------------------------------------------
 ; VT100 MEMORY TEST screen
 STRVT100MemTestTitle:
-                    fcc 	"ALIX-32 MONITOR - MEMORY TEST"
-                    fcb 	0
+                    fcc 	"ALIX-32 MONITOR - MEMORY TEST\0"
 
 STRVT100MemTestLabel:
-                    fcc 	"Memory test in progress..."
-                    fcb 	0
+                    fcc 	"Memory test in progress...\0"
 
 STRVT100MemTestBar:
-                    fcc 	"[........................................]"
-                    fcb 	0
+                    fcc 	"[........................................]\0"
 
 STRVT100MemTestPassed:
-                    fcc 	"MEMORY TEST PASSED"
-                    fcb 	0
+                    fcc 	"MEMORY TEST PASSED\0"
 
 STRVT100MemTestFailed:
-                    fcc 	"MEMORY TEST FAILED"
-                    fcb 	0
-;	----------------------------------------------------------------------------------------------------
-STRTribute          fcc 	"In tribute to:\015\012"
-                    fcc 	"Jack Tramiel 1928-2012\015\012"
-                    fcc 	"Steve Jobs 1955-2011\015\012"
-					fcc		"Dennis Ritchie 1941-2011\015\012"
-                    fcc 	"Gary Kildall 1942-1994\015\012"
-                    fcc 	"Nolan Bushnell\015\012"
-					fcc 	"Steve Wozniak\015\012"
-					fcc 	"And to Motorola, MOS Technology, Rockwell,...\015\012\0"
-                    
+                    fcc 	"MEMORY TEST FAILED\0"
 ;	----------------------------------------------------------------------------------------------------
 STRSorry            fcc		"Sorry ?\015\012\0"
-STRSyntErr       	fcc		"Syntax error\015\012\0"
-STRDone				fcc		"READY\015\012\0"
+STRSyntErr       	fcc		"Error\015\012\0"
 STRHow				fcc		"How ?\015\012\0"
 STRWhat				fcc		"What ?\015\012\0"
 STRFailed			fcc		"Failed\015\012\0"
@@ -2691,7 +2732,6 @@ CMDPIAWR			fcc		"WRPIA\0"
 CMDMemTest			fcc 	"MEMTEST\0"
 CMDLoad				fcc 	"LOAD\0"
 CMDVT100            fcc 	"VT100\0"
-CMDTribute          fcc 	"THANKS\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Jmp table for CLI commands
 DispatchCommands	fdb 	CMDHelp
@@ -2740,8 +2780,6 @@ DispatchCommands	fdb 	CMDHelp
 					fdb		mnMemTest
 					fdb 	CMDLoad
 					fdb		mnLoad
-                    fdb 	CMDTribute
-					fdb		mnTribute
 					fdb     CMDVT100
                     fdb     mnVT100
 					fdb		$0000						;	end of table

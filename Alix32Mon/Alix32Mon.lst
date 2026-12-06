@@ -1,0 +1,3149 @@
+0001                         ;
+0002                         ;	Alix-Mon for Alix-32 6809 micro-computer
+0003                         ;
+0004                         ;	Version:	2.0
+0005                         ;	Created:	2012 September 04	
+0006                         ;	Updated:	2026 November 27
+0007                         ;	Author:		Laurent Favard
+0008                         ;	Contact:	laurent68k@gmail.com
+0009                         ;
+0010                         ;	Asemble me: ./i6809asm Alix32Mon.asm -bin
+0011                         ;
+0012                         ;	CCR:	7 6 5 4 3 2 1 0
+0013                         ;			E F H I N Z V C
+0014                         ;
+0015                         ;	This source code is free and can be used wihtout restrictions.
+0016                         ;
+0017                         ;	Change log:
+0018                         ;	----------------------------------------------------------------------------------------------------
+0019                         ;	2026/11/24  -   Tiny Basic Removed
+0020                         ;					First VT-52 Command added
+0021                         ;	----------------------------------------------------------------------------------------------------
+0022                         ;	2015/02/27	-	Fix in SkipSpace about the bug found in SkipSpace by "Roland Leurs". Thanks you!
+0023                         ;	2013/05/24	-   Added a tribute to the pioniers
+0024                         ;   2013/04/12	-	SECOND VERSION BURNED ! Monitor works fine
+0025                         ;				-	LOAD command ok
+0026                         ;				-	MEMSIZE with decimal memory display ok
+0027                         ;	2013/04/05	-   Fix in GetHexDigit
+0028                         ;	2013/03/29	-	Fix in WriteDecimal2D
+0029                         ;	2013/03/26	-	Added WriteDecimal2D to print a number with the digit
+0030                         ;	2013/03/25	-	Fix in WriteDecimalBytes, print at least one Zero.
+0031                         ;	2013/03/22	-	Added automatic execute of Application Cart. init code
+0032                         ;				-	Display the Application count in decimal 
+0033                         ;				-	Display the Date and Time in decimal
+0034                         ;				-	Display the memory size in decimal 
+0035                         ;				-	Display the monitor version in decimal as: '1.2'
+0036                         ;				-	display decimal routine ignore the firsts '0' on the left
+0037                         ;				-	CA_Init is now checked and executed while monitor booting 
+0038                         ;	2013/03/21	-	Added routine to display decimal values on the terminal
+0039                         ;				-	Added CA_Init field in APP header for extra init program. Not used.
+0040                         ;	2013/03/20	-	Added new Disgnostic cartridge, then Automatic moved before Application cart. checking
+0041                         ;				-	Added Date and Time of applications cartridge			
+0042                         ;	2013/03/18	-	Added GetHexDigit and LoadCodeSerial
+0043                         ;   2013/03/15	-	Removed CTRX on SETPIA
+0044                         ;				-	Added Dump command display now the letter on the terminal
+0045                         ;				-	Load command added without action
+0046                         ;	----------------------------------------------------------------------------------------------------
+0047                         ;   2013/02/24	-	FIRST VERSION BURNED ! The Board Works and tinyBasic too
+0048                         ;	----------------------------------------------------------------------------------------------------
+0049                         ;               -   Updated to peform a Master Reset on the 6850
+0050                         ;   2013/01/16	-	Updated to divide by 16 the clock of 6850
+0051                         ;	2013/01/12	-	Updated, uppercase all received characters from UART when between [a,z]
+0052                         ;	2013/01/05	-	Updated disable and reenable inerrupts
+0053                         ;               -   Bug fixed, PIA was set as out instead of In mode.
+0054                         ;	2012/12/19	-	Added init of UART, 8 bits 1 stop Parity None
+0055                         ;	2012/12/10	-	Added MEMSIZE
+0056                         ;				-	Added SETPIA CTRX: to finish
+0057                         ;				-	Using of DispatchCommands for the CLI
+0058                         ;	----------------------------------------------------------------------------------------------------
+0059                         ;	2012/09/04	-	Creation
+0060                         ;	----------------------------------------------------------------------------------------------------
+0061 0000                    RamStart			equ	$0000
+0062 7fff                    RamEnd				equ	$7FFF
+0063 8000                    Cartridge           equ $8000
+0064 c000                    RomStart			equ	$C000
+0065 ffff                    RomEnd				equ	$FFFF
+0066                         ;	----------------------------------------------------------------------------------------------------
+0067 bc00                    Uart				equ	$BC00
+0068 bc01                    UartTDR				equ Uart+1
+0069 bc01                    UartRDR				equ Uart+1
+0070                         ;	----------------------------------------------------------------------------------------------------
+0071 bc20                    Pia					equ	$BC20
+0072 bc20                    PiaDDRA				equ	Pia
+0073 bc20                    PiaORA				equ	Pia
+0074 bc21                    PiaCRA				equ	Pia+1
+0075 bc22                    PiaDDRB				equ	Pia+2
+0076 bc22                    PiaORB				equ	Pia+2
+0077 bc23                    PiaCRB				equ	Pia+3
+0078 0000                    PIA_INPUTS			equ	$00
+0079 00ff                    PIA_OUTUTS			equ	$FF
+0080                         ;	----------------------------------------------------------------------------------------------------
+0081 c006                    Major				equ	RomStart+$06
+0082 c007                    Minor				equ	RomStart+$07
+0083                         ;	----------------------------------------------------------------------------------------------------
+0084 8000                    MagicCartHigh		equ	Cartridge
+0085 8001                    MagicCartLow		equ	MagicCartHigh+1
+0086 8002                    AutoCartEntry		equ	MagicCartLow+1
+0087                         ;	----------------------------------------------------------------------------------------------------
+0088 0000                    CA_Next				equ	0
+0089 0002                    CA_Run				equ	CA_Next+2
+0090 0004                    CA_Init				equ	CA_Run+2
+0091 0006                    CA_Date				equ	CA_Init+2
+0092 0008                    CA_Time				equ	CA_Date+2
+0093 000a                    CA_Name				equ	CA_Time+2
+0094                         ;	CA_Time is as follows: (Like in Atari GEMDOS)
+0095                         ;unsigned hour		:5		MSb
+0096                         ;unsigned minute	:6
+0097                         ;unsigned second	:5		LSb		0-31 seconds
+0098                         ;	CA_Date is as follows: (Like in Atari GEMDOS)
+0099                         ;unsigned year		:7		MSb		offset from 1980
+0100                         ;unsigned month		:4
+0101                         ;unsigned day		:5		LSb
+0102                         ;	----------------------------------------------------------------------------------------------------
+0103 fff0                    ROMVectors			equ	$FFF0
+0104                         ;	----------------------------------------------------------------------------------------------------
+0105 0040                    STACK_SIZE_S		equ	64
+0106 0040                    STACK_SIZE_U		equ	STACK_SIZE_S
+0107 0010                    PRTLINE_SIZE		equ	16
+0108 000a                    NLCHAR				equ	$0A
+0109 000d                    CRCHAR				equ	$0D
+0110 0020                    SPACE				EQU	$20
+0111 0008                    BACKSPACECHAR		equ	$08
+0112 007f                    DELETECHAR			equ	$7F
+0113 0002                    RDSTRBUFSTART		equ	2
+0114 0000                    RDSTRBUFEND			equ	0
+0115 002f                    STRDateSep			equ	'/'
+0116 003a                    STRTimeSep			equ ':'
+0117                         ;	----------------------------------------------------------------------------------------------------
+0118                         ;	Stack pointer while boot sequence before RAM size evaluation
+0119 0100                    BootSSP				equ	$100									;	size = 64 bytes
+0120 00c0                    BootUSP				equ	BootSSP-STACK_SIZE_S					;	size = 64 bytes
+0121                         
+0122                         ;	----------------------------------------------------------------------------------------------------
+0123                         ;	BOTTOM RAM
+0124                         
+0125 0000                                        ORG $0000
+0126                                             
+0127 0000                    RamSize				rmb	2										;	Size of the RAM 
+0128 0002                    RamTop				rmb	2										;	Top RAM address
+0129 0004                    Swi3Vector			rmb	2										;	Vector address to SW3
+0130 0006                    Swi2Vector			rmb	2										;	Vector address to SW2
+0131 0008                    FirqVector			rmb	2										;	Vector address to FIRQ
+0132 000a                    IrqVector			rmb	2										;	Vector address to IRQ
+0133 000c                    SwiVector			rmb	2										;	Vector address to SWI
+0134 000e                    NmiVector			rmb	2										;	Vector address to NMI
+0135 0010                    Pia_CR				rmb 2										;	Scratch variable
+0136 0012                    Pia_DDR				rmb 2										;	Scratch variable
+0137 0014                    save1_reg8bits		rmb	1										;	Scratch variable
+0138 0015                    save2_reg8bits		rmb	1										;	Scratch variable
+0139 0016                    save3_reg8bits		rmb	1										;	Scratch variable
+0140 0017                    save_count			rmb	1										;	Scratch variable
+0141 0018                    decimalbuffer		rmb	4										;	Scratch variable for BCD operation
+0142 001c                    bcdbuf				rmb 5										;	Scratch variable for BCD operation
+0143 0021                    promptLine			rmb PRTLINE_SIZE							;	CLI line buffer
+0144 0031                    VT100Mode           rmb 1                                  		; 	VT-100 terminal interface. 0 = disabled, 1 = enabled
+0145 0032                    DumpLineAddress     rmb 2      									; 	Start address of current line
+0146 0034                    DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
+0147 0035                    DumpRemaining       rmb 2      									; 	Number of bytes left to display
+0148 0037                    DumpPageLines       rmb 1      									; 	Lines displayed on the current VT100 page
+0149 0038                    MemTestNext         rmb 2      ; Adresse du prochain seuil de progression
+0150 003a                    MemTestStep         rmb 2      ; Taille d'un intervalle
+0151 003c                    MemTestCells        rmb 1      ; Nombre de caractères déjà affichés
+0152 003d                    MemTestStepIndex    rmb 1      ; Nombre de mises à jour effectuées
+0153 003e                    MemTestCharCount    rmb 1      ; Nombre de caractères à afficher
+0154                         ;	----------------------------------------------------------------------------------------------------
+0155                         ;	Start of System ROM
+0156                         
+0157 c000                    					org		RomStart					
+0158                         					
+0159 c000 20 0c              					bra		OSStart
+0160 c002 36 38 30 39        					fcc		"6809"
+0161 c006 02 00              					fcb		2,0
+0162 c008 20 26 12 04        					fcb		$20,$26,$12,$04
+0163 c00c d4 d8              					fdb		FunctionsTable
+0164                         					
+0165                         OSStart:			;	Strategic init temporaly Stack pointer
+0166 c00e 10 ce 01 00        					lds		#BootSSP
+0167 c012 ce 00 c0           					ldu		#BootUSP
+0168 c015 1c f0              					andcc	#$f0
+0169 c017 1a 50              					orcc	#$50                        ;	Disable all interrupts IRQ and FIRQ (E F H I N Z V C)
+0170                         				
+0171 c019 0f 31              					clr     VT100Mode					;	VT-100 interface disabled by default
+0172                         
+0173                         					;	Set the interrupts vectors in RAM
+0174 c01b 8e cc f9           					ldx		#Vector_swi3
+0175 c01e 9f 04              					stx		Swi3Vector
+0176                         					
+0177 c020 8e cc f2           					ldx		#Vector_swi2
+0178 c023 9f 06              					stx		Swi2Vector
+0179                         					
+0180 c025 8e cc e4           					ldx		#Vector_firq
+0181 c028 9f 08              					stx		FirqVector
+0182                         					
+0183 c02a 8e cc dd           					ldx		#Vector_irq
+0184 c02d 9f 0a              					stx		IrqVector
+0185                         					
+0186 c02f 8e cc d6           					ldx		#Vector_swi
+0187 c032 9f 0c              					stx		SwiVector
+0188                         					
+0189 c034 8e cc eb           					ldx		#Vector_nmi
+0190 c037 9f 0e              					stx		NmiVector
+0191                         					
+0192                         					;	Init Uart for format 8N1 and dib by 16
+0193                                             ;	CMOS 4060 has a crystal of 2457600 Hz => Q4: 2457600/16=153600 so need 153600/16=9600
+0194 c039 86 03              					lda		#$03						;	ACIA master reset
+0195 c03b b7 bc 00           					sta		Uart
+0196                         					
+0197 c03e 86 15              					lda		#%00010101                  ;   %0001 0110 => 8N1, div by 16					
+0198 c040 b7 bc 00                               sta		Uart
+0199                         					
+0200                                             ;   Diagnostic cartdridge inserted ? Code = DG
+0201 c043 b6 80 00                               lda		MagicCartHigh
+0202 c046 81 44              					cmpa	#'D'
+0203 c048 26 13              					bne		RetAutoCart1
+0204                         					
+0205 c04a b6 80 01           					lda		MagicCartLow
+0206 c04d 81 47              					cmpa	#'G'
+0207 c04f 26 0c              					bne		RetAutoCart1
+0208                         					
+0209 c051 8e cf c3           					ldx		#STRDiagCartOk
+0210 c054 17 09 60           					lbsr	WriteString
+0211                         					
+0212 c057 8e c0 5d           					ldx		#RetAutoCart1				;	Load in X the return address in case of...				
+0213 c05a 7e 80 02           					jmp		AutoCartEntry				;	Jump to the first instruction
+0214                         										
+0215                                             ;   Display system started
+0216 c05d 1c a0              RetAutoCart1:		andcc	#$A0                        ;   Enable all interrupts IRQ and FIRQ (E F H I N Z V C)
+0217                         
+0218 c05f 8e cf 44                               ldx		#STRSystemStart
+0219 c062 17 09 52           					lbsr	WriteString
+0220                         
+0221                         					;	Automatic memory checking and size compute by step of 512 bytes
+0222 c065 8e 00 00           					ldx		#$0000
+0223 c068 a6 89 01 ff        MemCheck:    		lda  	511,x
+0224 c06c 43                 					coma                			
+0225 c06d a7 89 01 ff        					sta  	511,x
+0226 c071 a1 89 01 ff        					cmpa 	511,x            			;	IS IT RAM?
+0227 c075 26 0a              					bne  	MemCheckEnd        			;	BRANCH IF NOT (ROM, BAD RAM OR NO RAM)
+0228                         					
+0229 c077 30 89 02 00        					leax 	512,x            			;	MOVE POINTER UP ONE
+0230 c07b 63 89 02 00        					com  	512,x            			;	RE-COMPLEMENT TO RESTORE BYTE
+0231 c07f 20 e7              					bra  	MemCheck          			;	KEEP LOOKING FOR END OF RAM 
+0232                         		  
+0233                         MemCheckEnd:   		
+0234 c081 9f 00              					stx  	RamSize   
+0235 c083 30 1f                                  leax    -1,x						;	for 32Kb: $8000
+0236 c085 9f 02                                  stx  	RamTop         				;	for 32Kb: $7FFF
+0237                                             				
+0238 c087 1f 10              					tfr		x,d
+0239                         					
+0240 c089 8e cf 93           					ldx		#STRMemCalculated
+0241 c08c 17 09 28           					lbsr	WriteString
+0242                         					
+0243 c08f 17 09 ba           					lbsr	WriteHexByte				;	print A
+0244 c092 1f 98              					tfr		b,a
+0245 c094 17 09 b5           					lbsr	WriteHexByte				;	print B
+0246                         					
+0247 c097 8e cf 90           					ldx		#STRNewLine
+0248 c09a 17 09 1a           					lbsr	WriteString
+0249                         					
+0250                         					; Display detected RAM size in decimal
+0251                         
+0252 c09d 8e cf 76           					ldx     #STRRamDetected
+0253 c0a0 17 09 14           					lbsr    WriteString
+0254                         
+0255                         					; RamSize is a 16-bit value
+0256 c0a3 dc 00              					ldd     RamSize
+0257 c0a5 dd 1a              					std     decimalbuffer+2
+0258                         
+0259                         					; Clear upper 16 bits
+0260 c0a7 0f 18              					clr     decimalbuffer
+0261 c0a9 0f 19              					clr     decimalbuffer+1
+0262                         
+0263                         					; Display decimal value
+0264 c0ab 8e 00 18           					ldx     #decimalbuffer
+0265 c0ae 17 09 fc           					lbsr    WriteDecimalBytes
+0266                         
+0267 c0b1 8e cf b0           					ldx     #STRMemSize2
+0268 c0b4 17 09 00           					lbsr    WriteString
+0269                         					
+0270                         					;	use the calculated RAM size to set the stacks to the good location
+0271 c0b7 10 de 02           					lds		RamTop						;	set System stack
+0272 c0ba 30 e8 c0           					leax	-STACK_SIZE_S,s				;	x = x - STACK_SIZE_S
+0273 c0bd 1f 13              					tfr		x,u							;	store x in User stack
+0274                         					
+0275                                             ;	add here init of any additionnal hardware	
+0276                         					;	Set port as input
+0277 c0bf 86 fb              					lda		#%11111011                  ;	clear bit DDR to access to DDR register
+0278 c0c1 b4 bc 21           					anda	PiaCRA
+0279 c0c4 b7 bc 21           					sta		PiaCRA
+0280                         					
+0281 c0c7 86 00              					lda		#PIA_INPUTS					;	pins are input
+0282 c0c9 b7 bc 20           					sta		PiaDDRA						;	set Direction register, b contains the good value
+0283                         										
+0284 c0cc 86 04                                  lda		#%00000100                  ;	Set the DDR bit to enable next access to Data Register
+0285 c0ce ba bc 21           					ora		PiaCRA
+0286 c0d1 b7 bc 21           					sta		PiaCRA			
+0287                         								
+0288                         					;	Set port as input
+0289 c0d4 86 fb              					lda		#%11111011					;	clear bit DDR to access to DDR register
+0290 c0d6 b4 bc 23           					anda	PiaCRB
+0291 c0d9 b7 bc 23           					sta		PiaCRB
+0292                         					
+0293 c0dc 86 00              					lda		#PIA_INPUTS					;	pins are input
+0294 c0de b7 bc 22           					sta		PiaDDRB						;	set Direction register, b contains the good value
+0295                         										
+0296 c0e1 86 04                                  lda		#%00000100                  ;	Set the DDR bit to enable next access to Data Register
+0297 c0e3 ba bc 23           					ora		PiaCRB
+0298 c0e6 b7 bc 23           					sta		PiaCRB			
+0299                         
+0300                                             ;   Automatic cartdridge inserted ? Code = AT
+0301 c0e9 b6 80 00                               lda		MagicCartHigh
+0302 c0ec 81 41              					cmpa	#'A'
+0303 c0ee 26 13              					bne		RetAutoCart2
+0304                         					
+0305 c0f0 b6 80 01           					lda		MagicCartLow
+0306 c0f3 81 54              					cmpa	#'T'
+0307 c0f5 26 0c              					bne		RetAutoCart2
+0308                         					
+0309 c0f7 8e cf dc           					ldx		#STRAutCartOk
+0310 c0fa 17 08 ba           					lbsr	WriteString
+0311                         					
+0312 c0fd 8e c1 03           					ldx		#RetAutoCart2				;	Load in X the return address in case of...				
+0313 c100 7e 80 02           					jmp		AutoCartEntry				;	Jump to the first instruction
+0314                         
+0315                         					;	check for an application cartridge: Code = AP
+0316                         					;	Display the count of available Application and execute their init code if any
+0317 c103 b6 80 00           RetAutoCart2:		lda		MagicCartHigh
+0318 c106 81 41              					cmpa	#'A'
+0319 c108 26 4d              					bne		Mainloop
+0320                         					
+0321 c10a b6 80 01           					lda		MagicCartLow
+0322 c10d 81 50              					cmpa	#'P'
+0323 c10f 26 46              					bne		Mainloop
+0324                         					
+0325 c111 8e cf f5           					ldx		#STRAppCartOk
+0326 c114 17 08 a0           					lbsr	WriteString
+0327                         					
+0328                         					
+0329 c117 10 8e 80 02        					ldy		#AutoCartEntry				;	Y = $8002		
+0330 c11b c6 01              					ldb		#1							;	count of applications
+0331                         					
+0332 c11d 34 04              _mnAppLoop:         pshs    b
+0333                         
+0334 c11f ae 24              					ldx		CA_Init,y					;	Load the address of Init code if any
+0335 c121 8c 00 00           					cmpx	#$0000
+0336 c124 27 06              					beq		_mnAppLoop2
+0337                         					
+0338 c126 34 36                                  pshs    a,b,x,y						;	Be secure: save our registers before !
+0339 c128 ad 84              					jsr		0,x							;	Execute init code
+0340 c12a 35 36              					puls    a,b,x,y
+0341                                             
+0342 c12c ec a4              _mnAppLoop2:       	ldd     CA_Next,y					
+0343                                             
+0344 c12e 10 83 00 00        					cmpd	#$0000
+0345 c132 27 08              					beq		_mnAppLoopEnd
+0346                         					
+0347 c134 1f 02                                  tfr     d,y
+0348 c136 35 04                                  puls    b
+0349 c138 cb 01                                  addb	#1
+0350 c13a 20 e1              					bra		_mnAppLoop
+0351                         					
+0352 c13c 8e d0 52           _mnAppLoopEnd:		ldx		#STRCountApp
+0353 c13f 17 08 75           					lbsr	WriteString
+0354                         
+0355 c142 35 04              					puls	b
+0356 c144 4f                 					clra								;	clear upper bytes
+0357 c145 dd 1a              					std		decimalbuffer+2				;	store D to display
+0358 c147 0f 18              					clr		decimalbuffer
+0359 c149 0f 19              					clr		decimalbuffer+1
+0360 c14b 8e 00 18           					ldx		#decimalbuffer
+0361 c14e 17 09 5c           					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+0362                         					
+0363 c151 8e cf 90           					ldx		#STRNewLine
+0364 c154 17 08 60           					lbsr	WriteString
+0365                         																	
+0366                         ;	----------------------------------------------------------------------------------------------------
+0367                         ;   Monitor Main loop to handle interaction with user
+0368                         ;	Command Line Interpreter
+0369                         
+0370 c157 0d 31              Mainloop:		    tst     VT100Mode
+0371 c159 27 05                              	beq     _MainloopClassic
+0372                         
+0373 c15b 8e cf 8a                           	ldx     #STRPromptVT100
+0374 c15e 20 03                              	bra     _MainloopPrompt
+0375                         
+0376                         _MainloopClassic:
+0377 c160 8e cf 85                           	ldx     #STRPromptCLI
+0378                         
+0379                         _MainloopPrompt:
+0380 c163 17 08 51                           	lbsr    WriteString
+0381                         					
+0382 c166 8e 00 21           					ldx		#promptLine		
+0383 c169 c6 10              					ldb		#PRTLINE_SIZE
+0384 c16b 17 08 57           					lbsr	ReadString
+0385                         					
+0386 c16e 8e cf 90           					ldx		#STRNewLine
+0387 c171 17 08 43           					lbsr	WriteString
+0388                         
+0389                         					;	experimentation
+0390 c174 10 8e d4 76        					ldy		#DispatchCommands				;	Y = jumps table
+0391 c178 8e 00 21           FindCmd:			ldx		#promptLine						;	X = String entered
+0392                         
+0393 c17b 34 20              					pshs	y								;	save y before change
+0394 c17d 10 ae a4           					ldy		,y								;	load content of Y with command string to check
+0395 c180 17 08 95           					lbsr	CompareString					;	compare
+0396 c183 27 14              					beq		FoundCmd				
+0397 c185 35 20              					puls	y								;	restore
+0398                         					
+0399 c187 31 24              					leay	4,y								;	not found, inc to next command to check
+0400 c189 ec a4              					ldd		,y								;	load D with the content at Y
+0401 c18b 10 83 00 00        					cmpd	#$0000							;	is the end of table (No address)?
+0402 c18f 26 e7              					bne		FindCmd							;	No, loop again
+0403                         					
+0404 c191 8e d1 6a           					ldx		#STRSorry						;	end of table, unknow command
+0405 c194 17 08 20           					lbsr	WriteString
+0406                         					
+0407 c197 20 be              					bra		Mainloop                        ;	go main loop 
+0408                         					
+0409 c199 35 20              FoundCmd:			puls	y								;	reload X with last table address
+0410 c19b 31 22                                  leay    2,y
+0411 c19d 10 ae a4                               ldy     ,y
+0412 c1a0 6e a4              					jmp     ,y								
+0413                         
+0414                         ;	----------------------------------------------------------------------------------------------------
+0415                         ;	Command execution
+0416                         ;	----------------------------------------------------------------------------------------------------
+0417                         
+0418                         ;	----------------------------------------------------------------------------------------------------
+0419                         ;	HELP Command
+0420                         mnHelp:
+0421 c1a2 0d 31                                  tst     VT100Mode
+0422 c1a4 27 06                                  beq     _mnHelpClassic
+0423                         
+0424 c1a6 17 06 91                               lbsr    VT100_DisplayHelp
+0425 c1a9 16 ff ab                               lbra    Mainloop
+0426                         
+0427                         _mnHelpClassic:
+0428 c1ac 8e d1 c9                               ldx     #STRHelp
+0429 c1af 17 08 05                               lbsr    WriteString
+0430 c1b2 16 ff a2                               lbra    Mainloop
+0431                         ;   ----------------------------------------------------------------------------------------------------
+0432                         ;   VT100 Command
+0433                         ;   Syntax: VT100 ON
+0434                         ;           VT100 OFF
+0435                         
+0436 c1b5 17 08 55           mnVT100:            lbsr    SkipSpace
+0437 c1b8 34 10                                  pshs    x
+0438                         
+0439 c1ba 10 8e d0 68                            ldy     #STRVT100On
+0440 c1be 17 08 57                               lbsr    CompareString
+0441 c1c1 27 14                                  beq     _mnVT100On
+0442                         
+0443 c1c3 35 10                                  puls    x
+0444 c1c5 10 8e d0 6b                            ldy     #STRVT100Off
+0445 c1c9 17 08 4c                               lbsr    CompareString
+0446 c1cc 27 50                                  beq     _mnVT100Off
+0447                         
+0448 c1ce 8e d1 84                               ldx     #STRWhat
+0449 c1d1 17 07 e3                               lbsr    WriteString
+0450 c1d4 16 ff 80                               lbra    Mainloop
+0451                         
+0452 c1d7 32 62              _mnVT100On:         leas    2,s                     ; discard saved X
+0453                         
+0454 c1d9 86 01                                  lda     #1
+0455 c1db 97 31                                  sta     VT100Mode
+0456                         
+0457 c1dd 17 07 42                               lbsr    VT100_ClearScreen
+0458                         
+0459                                             ; Welcome screen - 80 columns x 24 rows
+0460                                             
+0461                                             ; Main title - centered on a full-width reverse video line
+0462 c1e0 17 07 23                               lbsr    VT100_ReverseOn
+0463 c1e3 86 00                                  lda     #0
+0464 c1e5 c6 00                                  ldb     #0
+0465 c1e7 17 07 85                               lbsr    VT100_CursorPosition
+0466 c1ea 8e ce f3                               ldx     #STRVT100BlankLine
+0467 c1ed 17 07 c7                               lbsr    WriteString
+0468 c1f0 86 00                                  lda     #0
+0469 c1f2 c6 20                                  ldb     #32
+0470 c1f4 17 07 78                               lbsr    VT100_CursorPosition
+0471 c1f7 8e cd 01                               ldx     #STRVT100Title
+0472 c1fa 17 07 ba                               lbsr    WriteString
+0473 c1fd 17 07 14                               lbsr    VT100_ReverseOff
+0474                         
+0475                                             ; Terminal type - centered
+0476 c200 86 01                                  lda     #1             ; Row 1
+0477 c202 c6 20              					ldb     #32
+0478 c204 8e cd 11           					ldx     #STRVT100Subtitle
+0479 c207 17 06 da           					lbsr    VT100_WriteAt
+0480                         
+0481                                             ; Help information
+0482 c20a 86 03                                  lda     #3              ; Row 4
+0483 c20c c6 00                                  ldb     #0
+0484 c20e 8e cd 21                               ldx     #STRVT100HelpInfo
+0485 c211 17 06 d0                               lbsr    VT100_WriteAt
+0486                         
+0487                                             ; Position cursor for command prompt
+0488 c214 86 06                                  lda     #6              ; Last row
+0489 c216 c6 00                                  ldb     #0
+0490 c218 17 07 54                               lbsr    VT100_CursorPosition
+0491                         
+0492 c21b 16 ff 39                               lbra    Mainloop
+0493                         
+0494 c21e 0f 31              _mnVT100Off:        clr     VT100Mode
+0495 c220 16 ff 34                               lbra    Mainloop
+0496                         ;	----------------------------------------------------------------------------------------------------
+0497                         ;	VER Command
+0498 c223 8e cf b9           mnVersion:			ldx		#STRVersion
+0499 c226 17 07 8e           					lbsr	WriteString
+0500                         					
+0501 c229 4f                 					clra	
+0502 c22a f6 c0 06           					ldb		Major
+0503 c22d dd 1a              					std		decimalbuffer+2				;	store D to display
+0504 c22f 0f 18              					clr		decimalbuffer
+0505 c231 0f 19              					clr		decimalbuffer+1
+0506 c233 8e 00 18           					ldx		#decimalbuffer
+0507 c236 17 08 74           					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+0508                         					
+0509 c239 86 2e                              	lda		#'.'						;	symbol for data to display
+0510 c23b 17 09 03           					lbsr	PutChar						;	display
+0511                         										
+0512 c23e 4f                 					clra	
+0513 c23f f6 c0 07           					ldb		Minor
+0514 c242 dd 1a              					std		decimalbuffer+2				;	store D to display
+0515 c244 17 08 66           					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+0516                         					
+0517 c247 8e cf 90           					ldx		#STRNewLine
+0518 c24a 17 07 6a                           	lbsr	WriteString					
+0519 c24d 16 ff 07           					lbra	Mainloop
+0520                         ;	----------------------------------------------------------------------------------------------------
+0521 c250 8e cf a4           mnMemSize:			ldx		#STRMemSize1
+0522 c253 17 07 61                           	lbsr	WriteString
+0523                         					
+0524 c256 dc 00              					ldd		RamSize						;	Get the total RAM available
+0525 c258 dd 1a              					std		decimalbuffer+2				;	store D to display
+0526                                                                             
+0527 c25a 0f 18              					clr		decimalbuffer
+0528 c25c 0f 19              					clr		decimalbuffer+1
+0529 c25e 8e 00 18           					ldx		#decimalbuffer
+0530 c261 17 08 49           					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+0531                         					
+0532 c264 8e cf b0           					ldx		#STRMemSize2
+0533 c267 17 07 4d                           	lbsr	WriteString
+0534                         					
+0535                         					;ldx		#STRNewLine
+0536                                         	;lbsr	WriteString					
+0537 c26a 16 fe ea           					lbra	Mainloop
+0538                         ;	----------------------------------------------------------------------------------------------------
+0539                         ;	LIST Command
+0540 c26d b6 80 00           mnList:				lda		MagicCartHigh				;	Check if a cartidge is inserted		
+0541 c270 81 41              					cmpa	#'A'
+0542 c272 10 26 00 b7        					lbne	_mnListFailed				;	no
+0543                         					
+0544 c276 b6 80 01           					lda		MagicCartLow
+0545 c279 81 50              					cmpa	#'P'
+0546 c27b 10 26 00 ae        					lbne	_mnListFailed				;	no
+0547                         					
+0548 c27f 10 8e 80 02        					ldy		#AutoCartEntry				;	Y = $8002				
+0549 c283 30 2a              _mnListLoop:		leax	CA_Name,y					;	display the name
+0550 c285 17 07 2f           					lbsr	WriteString	
+0551                         					
+0552 c288 86 09              					lda		#$09						;	tabulation
+0553 c28a 17 08 b4           					lbsr	PutChar
+0554 c28d 86 24              					lda		#'$'						;	Hexa symbol
+0555 c28f 17 08 af           					lbsr	PutChar
+0556                         										
+0557 c292 ec 22              					ldd		CA_Run,y					;	print the start address
+0558 c294 17 07 b5           					lbsr	WriteHexByte
+0559                         					
+0560 c297 1f 98              					tfr		b,a
+0561 c299 17 07 b0           					lbsr	WriteHexByte
+0562                         					
+0563 c29c 86 09                                  lda		#$09						;	Space separator
+0564 c29e 17 08 a0           					lbsr	PutChar
+0565                         
+0566                                             ;	DATE: DDDDDDDM.MMMDDDDD
+0567 c2a1 ec 26              					ldd		CA_Date,y					;	Write year as YYYY
+0568 c2a3 84 fe              					anda	#%11111110
+0569 c2a5 44                 					lsra
+0570 c2a6 1f 89              					tfr		a,b
+0571 c2a8 4f                                     clra
+0572 c2a9 c3 07 bc           					addd	#1980
+0573                         
+0574 c2ac dd 1a              					std		decimalbuffer+2				;	store D to display
+0575 c2ae 0f 18              					clr		decimalbuffer
+0576 c2b0 0f 19              					clr		decimalbuffer+1
+0577 c2b2 8e 00 18           					ldx		#decimalbuffer
+0578 c2b5 17 07 f5           					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+0579                         				
+0580                                     
+0581 c2b8 86 2f              					lda		#STRDateSep
+0582 c2ba 17 08 84           					lbsr	PutChar	
+0583                         					
+0584 c2bd ec 26              					ldd		CA_Date,y					;	Write month as MM
+0585 c2bf 54                 					lsrb	
+0586 c2c0 54                 					lsrb	
+0587 c2c1 54                 					lsrb	
+0588 c2c2 54                 					lsrb	
+0589 c2c3 54                 					lsrb	
+0590 c2c4 d7 14              					stb		save1_reg8bits
+0591 c2c6 84 01              					anda	#%00000001
+0592 c2c8 48                 					lsla	
+0593 c2c9 48                 					lsla	
+0594 c2ca 48                 					lsla							
+0595 c2cb 9a 14              					ora		save1_reg8bits
+0596 c2cd 97 1b              					sta		decimalbuffer+3					
+0597 c2cf 8e 00 18           					ldx		#decimalbuffer
+0598 c2d2 17 07 bf           					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+0599                         
+0600 c2d5 86 2f              					lda		#STRDateSep
+0601 c2d7 17 08 67           					lbsr	PutChar	
+0602                         					
+0603 c2da ec 26              					ldd		CA_Date,y					;	Write day as DD
+0604 c2dc c4 1f              					andb	#%00011111
+0605 c2de d7 1b              					stb		decimalbuffer+3					
+0606 c2e0 8e 00 18           					ldx		#decimalbuffer
+0607 c2e3 17 07 ae           					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+0608                                             
+0609 c2e6 86 09              					lda		#$09						;	Space separator
+0610 c2e8 17 08 56           					lbsr	PutChar
+0611                         					
+0612                         					;	TIME:	HHHHHMMM.MMMSSSSS
+0613 c2eb ec 28              					ldd		CA_Time,y					;	Write Hour as HH
+0614 c2ed 44                 					lsra	
+0615 c2ee 44                 					lsra	
+0616 c2ef 44                 					lsra	
+0617 c2f0 97 1b              					sta		decimalbuffer+3
+0618 c2f2 4f                 					clra
+0619 c2f3 8e 00 18           					ldx		#decimalbuffer
+0620 c2f6 17 07 9b           					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+0621                                             
+0622 c2f9 86 3a              					lda		#STRTimeSep
+0623 c2fb 17 08 43           					lbsr	PutChar	                    
+0624                         					
+0625 c2fe ec 28              					ldd		CA_Time,y					;	Write Minute as MM
+0626 c300 54                 					lsrb
+0627 c301 54                 					lsrb
+0628 c302 54                 					lsrb
+0629 c303 54                 					lsrb
+0630 c304 54                 					lsrb
+0631 c305 d7 14              					stb		save1_reg8bits
+0632 c307 84 07              					anda	#%00000111
+0633 c309 48                 					lsla	
+0634 c30a 48                 					lsla	
+0635 c30b 48                 					lsla	
+0636 c30c 9a 14              					ora		save1_reg8bits
+0637 c30e 97 1b              					sta		decimalbuffer+3
+0638 c310 4f                 					clra					
+0639 c311 8e 00 18           					ldx		#decimalbuffer
+0640 c314 17 07 7d           					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+0641                         					
+0642                         					
+0643 c317 8e cf 90           _mnList2:           ldx		#STRNewLine
+0644 c31a 17 06 9a           					lbsr	WriteString	
+0645                         					
+0646 c31d ec a4              					ldd		CA_Next,y
+0647 c31f 1f 02              					tfr		d,y
+0648                         					
+0649 c321 10 8c 00 00        					cmpy	#$0000
+0650 c325 27 03              					beq		_mnListEnd
+0651 c327 16 ff 59           					lbra	_mnListLoop
+0652                         					
+0653 c32a 16 fe 2a           _mnListEnd:			lbra	Mainloop
+0654                         					
+0655 c32d 8e d0 37           _mnListFailed:		ldx		#STRListFailed
+0656 c330 17 06 84           					lbsr	WriteString	
+0657 c333 16 fe 21                           	lbra	Mainloop
+0658                         					
+0659                         ;	----------------------------------------------------------------------------------------------------
+0660                         ;	RUN Command
+0661 c336 17 06 d4           mnRun:				lbsr	SkipSpace					;	skip space from current X									
+0662 c339 17 08 3d           					lbsr	ReadHexFromString			;	read hexa address pointed by X and store it to D
+0663 c33c 1f 02              					tfr		d,y							;	store D in Y
+0664                         
+0665 c33e ad a4                                  jsr     0,y                    		;	Jump to this address given to run the program
+0666 c340 16 fe 14                               lbra	Mainloop
+0667                         					
+0668                         ;	----------------------------------------------------------------------------------------------------
+0669                         ;	LOAD Command
+0670 c343 17 06 c7           mnLoad:				lbsr	SkipSpace					;	skip space from current X									
+0671 c346 17 08 30           					lbsr	ReadHexFromString			;	read hexa address pointed by X and store it to D
+0672 c349 1f 02              					tfr		d,y							;	store D in X, the start address where upload the program
+0673                         
+0674 c34b 8e d0 5a           					ldx		#STRLoading
+0675 c34e 17 06 66           					lbsr	WriteString	
+0676                         												
+0677 c351 17 06 f8           					lbsr	WriteHexByte				;	write the byte of A
+0678                         
+0679 c354 1f 98              					tfr		b,a							;	write the byte of B
+0680 c356 17 06 f3           					lbsr	WriteHexByte
+0681                                                          					
+0682 c359 8e cf 90           					ldx		#STRNewLine
+0683 c35c 17 06 58           					lbsr	WriteString	
+0684                         									
+0685                         														;	Y = start address
+0686 c35f 17 09 2d           					lbsr	LoadCodeSerial				;	Code loading form Serial port RS-232					
+0687                         					
+0688 c362 16 fd f2                               lbra	Mainloop
+0689                         ;	----------------------------------------------------------------------------------------------------
+0690                         ;	PEEK Command
+0691 c365 17 06 a5           mnRead:				lbsr	SkipSpace					;	skip space from current X									
+0692 c368 17 08 0e           					lbsr	ReadHexFromString			;	read hexa value pointed by X and store it to D
+0693 c36b 1f 01              					tfr		d,x							;	store D in X
+0694                         					
+0695 c36d 86 24              					lda		#'$'						;	symbol for data to display
+0696 c36f 17 07 cf           					lbsr	PutChar						;	display
+0697 c372 a6 84              					lda		,x							;	load A with the content at the X address
+0698 c374 97 17              					sta		save_count
+0699 c376 17 06 d3           					lbsr	WriteHexByte				;	display A
+0700                         					
+0701                                                                     
+0702 c379 86 20              					lda		#' '						;	separator
+0703 c37b 17 07 c3           					lbsr	PutChar						;	display					
+0704                                                 
+0705 c37e 86 62              					lda		#'b'						;	symbol for data to display
+0706 c380 17 07 be           					lbsr	PutChar						;	display
+0707 c383 96 17              					lda		save_count
+0708 c385 17 06 d6           					lbsr	WriteBinByte				;	display A
+0709                         
+0710 c388 86 20              					lda		#' '						;	decimal value prefix
+0711 c38a 17 07 b4           					lbsr	PutChar
+0712 c38d 86 64              					lda		#'d'
+0713 c38f 17 07 af           					lbsr	PutChar
+0714                         
+0715 c392 4f                 					clra
+0716 c393 d6 17              					ldb		save_count
+0717 c395 dd 1a              					std		decimalbuffer+2
+0718 c397 0f 18              					clr		decimalbuffer
+0719 c399 0f 19              					clr		decimalbuffer+1
+0720 c39b 8e 00 18           					ldx		#decimalbuffer
+0721 c39e 17 07 0c           					lbsr	WriteDecimalBytes
+0722                         
+0723 c3a1 86 20              					lda		#' '						;	octal value prefix
+0724 c3a3 17 07 9b           					lbsr	PutChar
+0725 c3a6 86 6f              					lda		#'o'
+0726 c3a8 17 07 96           					lbsr	PutChar
+0727                         
+0728 c3ab 96 17              					lda		save_count
+0729 c3ad 44                 					lsra
+0730 c3ae 44                 					lsra
+0731 c3af 84 03              					anda	#3
+0732 c3b1 8b 30              					adda	#'0'
+0733 c3b3 17 07 8b           					lbsr	PutChar
+0734                         
+0735 c3b6 96 17              					lda		save_count
+0736 c3b8 44                 					lsra
+0737 c3b9 44                 					lsra
+0738 c3ba 44                 					lsra
+0739 c3bb 84 07              					anda	#7
+0740 c3bd 8b 30              					adda	#'0'
+0741 c3bf 17 07 7f           					lbsr	PutChar
+0742                         
+0743 c3c2 96 17              					lda		save_count
+0744 c3c4 84 07              					anda	#7
+0745 c3c6 8b 30              					adda	#'0'
+0746 c3c8 17 07 76           					lbsr	PutChar
+0747                         							
+0748 c3cb 8e cf 90           					ldx		#STRNewLine
+0749 c3ce 17 05 e6                           	lbsr	WriteString	
+0750                         					
+0751 c3d1 16 fd 83           					lbra	Mainloop
+0752                         
+0753                         ;	----------------------------------------------------------------------------------------------------
+0754                         ;	POKE Command
+0755 c3d4 17 06 36           mnWrite:			lbsr	SkipSpace					;	skip space from current X				
+0756 c3d7 17 07 9f           					lbsr	ReadHexFromString			;	read hexa value to poke pointed by X and store it to D
+0757                         					;stb		save1_reg8bits					;	only LSB in B will be used
+0758 c3da 34 04              					pshs	b
+0759                         					
+0760 c3dc a6 80              					lda		,x+							;	check the separator
+0761 c3de 81 2c              					cmpa	#','
+0762 c3e0 27 09              					beq		_mnWrite2
+0763                         					
+0764 c3e2 8e d1 74           					ldx		#STRSyntErr					;	failed
+0765 c3e5 17 05 cf           					lbsr	WriteString					
+0766 c3e8 16 fd 6c                           	lbra	Mainloop
+0767                         					
+0768 c3eb 17 06 1f           _mnWrite2:			lbsr	SkipSpace					;	skip space from current X	
+0769 c3ee 17 07 88           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+0770                         					
+0771 c3f1 1f 01              					tfr		d,x							;	store D in X
+0772 c3f3 35 04              					puls	b
+0773 c3f5 e7 84              					stb		0,x
+0774                         					
+0775 c3f7 16 fd 5d           					lbra	Mainloop
+0776                         					
+0777                         ;	----------------------------------------------------------------------------------------------------
+0778                         ;	DUMP Command
+0779                         ;	----------------------------------------------------------------------------------------------------
+0780 c3fa 17 06 10           mnDump:				lbsr	SkipSpace					;	skip space from current X				
+0781 c3fd 17 07 79           					lbsr	ReadHexFromString			;	read hexa value = count and store it to D
+0782 c400 dd 35              					std		DumpRemaining
+0783                         					
+0784 c402 a6 80              					lda		,x+							;	check the separator
+0785 c404 81 2c              					cmpa	#','
+0786 c406 27 09              					beq		_mnDump2
+0787                         					
+0788 c408 8e d1 74           					ldx		#STRSyntErr					;	failed
+0789 c40b 17 05 a9           					lbsr	WriteString					
+0790 c40e 16 fd 46                           	lbra	Mainloop
+0791                         					
+0792 c411 17 05 f9           _mnDump2:			lbsr	SkipSpace					;	skip space from current X	
+0793 c414 17 07 62           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+0794                         					
+0795 c417 1f 02              					tfr		d,y							;	store D (adress start) in Y										
+0796                         					
+0797                         					; Select display according to terminal mode
+0798 c419 0d 31                                  tst     VT100Mode
+0799 c41b 26 60                                  bne     _mnDumpVT100
+0800                         
+0801                                             ; Original DUMP implementation Terminal ASCII mode
+0802                         
+0803 c41d dc 35              _mnDump3:			ldd		DumpRemaining
+0804 c41f 10 83 00 00        					cmpd	#$0000
+0805 c423 27 55              					beq		_mnDumpDone
+0806                         					
+0807 c425 83 00 01           					subd	#1								;	decrement count
+0808 c428 dd 35              					std		DumpRemaining
+0809                         						
+0810 c42a 86 24              					lda		#'$'						;	symbol for data to display
+0811 c42c 17 07 12           					lbsr	PutChar						;	display
+0812                         					
+0813 c42f 1f 20              					tfr		y,d
+0814 c431 17 06 18           					lbsr	WriteHexByte				;	display upper D = A
+0815                         					
+0816 c434 1f 98              					tfr		b,a
+0817 c436 17 06 13           					lbsr	WriteHexByte				;	display lower D = B
+0818                         
+0819 c439 86 3a              					lda		#':'						;	symbol separator
+0820 c43b 17 07 03           					lbsr	PutChar						;	display
+0821                         					
+0822 c43e 86 24              					lda		#'$'						;	symbol for data to display
+0823 c440 17 06 fe           					lbsr	PutChar						;	display
+0824 c443 a6 a4              					lda		,y							;	load A with the content at the X address
+0825 c445 17 06 04           					lbsr	WriteHexByte				;	display A
+0826                         					
+0827                                                                     
+0828 c448 86 20              					lda		#' '						;	separator
+0829 c44a 17 06 f4           					lbsr	PutChar						;	display					
+0830                                                 
+0831 c44d 86 62              					lda		#'b'						;	symbol for data to display
+0832 c44f 17 06 ef           					lbsr	PutChar						;	display
+0833 c452 a6 a4              					lda		,y							;	load A with the content at the X address
+0834 c454 17 06 07           					lbsr	WriteBinByte				;	display A
+0835                         							
+0836                         							
+0837 c457 86 20              					lda		#' '						;	separator
+0838 c459 17 06 e5           					lbsr	PutChar						;	display	
+0839 c45c a6 a4              					lda		,y							;	load A with the content at the X address
+0840                         										
+0841 c45e 81 20              					cmpa    #$20                    	;   is the char <= SPACE ?
+0842 c460 2f 09                                  ble     _mnDump4		          	;   yes		
+0843                         					
+0844 c462 81 7f              					cmpa	#$7F						;	is the char >= DEL ?
+0845 c464 2c 05              					bge		_mnDump4					;   yes		
+0846                         					
+0847 c466 17 06 d8                               lbsr	PutChar						;	display
+0848 c469 20 05              					bra		_mnDump5
+0849                         					
+0850 c46b 86 2e              _mnDump4:			lda		#'.'
+0851 c46d 17 06 d1           					lbsr	PutChar						;	display
+0852                         					
+0853 c470 8e cf 90           _mnDump5:			ldx		#STRNewLine
+0854 c473 17 05 41                           	lbsr	WriteString					
+0855                         					
+0856 c476 31 21              					leay	1,y							;	next value
+0857 c478 20 a3              					bra		_mnDump3
+0858                         					
+0859 c47a 16 fc da           _mnDumpDone:		lbra	Mainloop					
+0860                         
+0861                         ; 
+0862                         ; DUMP command - terminal-mode tabular display
+0863                         ;
+0864                         ; Input:
+0865                         ;   Y = Start address
+0866                         ;   DumpRemaining = Number of bytes left to display
+0867                         ;
+0868                         ; 16 bytes per line
+0869                         
+0870                         _mnDumpVT100:
+0871                         
+0872                                             ; Clear screen
+0873 c47d 17 04 a2           					lbsr    VT100_ClearScreen
+0874 c480 0f 37                                  clr     DumpPageLines
+0875                         
+0876                                             ; Keep the title outside the scrolling region
+0877 c482 17 05 08                               lbsr    VT100_SendCSI
+0878 c485 86 32                                  lda     #'2'
+0879 c487 17 06 b7                               lbsr    PutChar
+0880 c48a 86 3b                                  lda     #';'
+0881 c48c 17 06 b2                               lbsr    PutChar
+0882 c48f 86 32                                  lda     #'2'
+0883 c491 17 06 ad                               lbsr    PutChar
+0884 c494 86 34                                  lda     #'4'
+0885 c496 17 06 a8                               lbsr    PutChar
+0886 c499 86 72                                  lda     #'r'
+0887 c49b 17 06 a3                               lbsr    PutChar
+0888                         
+0889                                             ; Title - centered on a full-width reverse video line
+0890 c49e 17 04 65                               lbsr    VT100_ReverseOn
+0891 c4a1 86 00                                  lda     #0
+0892 c4a3 c6 00                                  ldb     #0
+0893 c4a5 17 04 c7                               lbsr    VT100_CursorPosition
+0894 c4a8 8e ce f3                               ldx     #STRVT100BlankLine
+0895 c4ab 17 05 09                               lbsr    WriteString
+0896 c4ae 86 00                                  lda     #0
+0897 c4b0 c6 1d                                  ldb     #29
+0898 c4b2 17 04 ba                               lbsr    VT100_CursorPosition
+0899 c4b5 8e d0 6f                               ldx     #STRVT100DumpTitle
+0900 c4b8 17 04 fc                               lbsr    WriteString
+0901 c4bb 17 04 56                               lbsr    VT100_ReverseOff
+0902                         
+0903                                             ; Memory dump header - row 2
+0904 c4be 86 02                                  lda     #2
+0905 c4c0 c6 00                                  ldb     #0
+0906 c4c2 17 04 aa                               lbsr    VT100_CursorPosition
+0907                         
+0908 c4c5 8e d0 9f                               ldx     #STRDumpHeader
+0909 c4c8 17 04 ec                               lbsr    WriteString
+0910                         
+0911 c4cb 8e cf 90                               ldx     #STRNewLine
+0912 c4ce 17 04 e6                               lbsr    WriteString
+0913                         
+0914                                             ; No data to display?
+0915 c4d1 dc 35                                  ldd     DumpRemaining
+0916 c4d3 10 27 00 df                            lbeq    _mnDumpVT100Done
+0917                         
+0918                         _mnDumpVT100Line:
+0919                         
+0920                                             ; Save current line address
+0921 c4d7 10 9f 32                               sty     DumpLineAddress
+0922                         
+0923                                             ; Determine number of valid bytes (max 16)
+0924 c4da dc 35                                  ldd     DumpRemaining
+0925 c4dc 10 83 00 10                            cmpd    #16
+0926 c4e0 23 04                                  bls     _mnDumpVT100SmallCount
+0927                         
+0928 c4e2 86 10                                  lda     #16
+0929 c4e4 20 02                                  bra     _mnDumpVT100Count
+0930                         
+0931                         _mnDumpVT100SmallCount:
+0932 c4e6 1f 98                                  tfr     b,a
+0933                         _mnDumpVT100Count:
+0934                         
+0935 c4e8 97 34                                  sta     DumpLineCount
+0936                         
+0937                                             ; Display address
+0938                         
+0939 c4ea dc 32                                  ldd     DumpLineAddress
+0940 c4ec 17 05 5d                               lbsr    WriteHexByte
+0941                         
+0942 c4ef 1f 98                                  tfr     b,a
+0943 c4f1 17 05 58                               lbsr    WriteHexByte
+0944                         
+0945                                             ; Six spaces after address
+0946 c4f4 c6 06                                  ldb     #6
+0947                         
+0948                         _mnDumpVT100AddressPad:
+0949                         
+0950 c4f6 86 20                                  lda     #' '
+0951 c4f8 17 06 46                               lbsr    PutChar
+0952 c4fb 5a                                     decb
+0953 c4fc 26 f8                                  bne     _mnDumpVT100AddressPad
+0954                         
+0955                                             ; Display hexadecimal data (16 columns)
+0956                         
+0957 c4fe 96 34                                  lda     DumpLineCount
+0958 c500 97 15                                  sta     save2_reg8bits
+0959                         
+0960 c502 9e 32                                  ldx     DumpLineAddress
+0961 c504 c6 10                                  ldb     #16
+0962                         
+0963                         _mnDumpVT100Hex:
+0964                         
+0965 c506 0d 15                                  tst     save2_reg8bits
+0966 c508 27 09                                  beq     _mnDumpVT100HexPad
+0967                         
+0968 c50a a6 80                                  lda     ,x+
+0969 c50c 17 05 3d                               lbsr    WriteHexByte
+0970                         
+0971 c50f 0a 15                                  dec     save2_reg8bits
+0972 c511 20 08                                  bra     _mnDumpVT100HexSep
+0973                         
+0974                         _mnDumpVT100HexPad:
+0975                         
+0976                                             ; Empty column: two spaces
+0977 c513 86 20                                  lda     #' '
+0978 c515 17 06 29                               lbsr    PutChar
+0979 c518 17 06 26                               lbsr    PutChar
+0980                         
+0981                         _mnDumpVT100HexSep:
+0982                         
+0983 c51b 5a                                     decb
+0984 c51c 27 07                                  beq     _mnDumpVT100AsciiStart
+0985                         
+0986 c51e 86 20                                  lda     #' '
+0987 c520 17 06 1e                               lbsr    PutChar
+0988                         
+0989 c523 20 e1                                  bra     _mnDumpVT100Hex
+0990                         
+0991                                             ; Display ASCII column
+0992                         
+0993                         _mnDumpVT100AsciiStart:
+0994                         
+0995                                             ; Two spaces before ASCII
+0996 c525 86 20                                  lda     #' '
+0997 c527 17 06 17                               lbsr    PutChar
+0998 c52a 17 06 14                               lbsr    PutChar
+0999                         
+1000 c52d 9e 32                                  ldx     DumpLineAddress
+1001 c52f d6 34                                  ldb     DumpLineCount
+1002                         
+1003                         _mnDumpVT100Ascii:
+1004                         
+1005 c531 c1 00                                  cmpb    #0
+1006 c533 27 17                                  beq     _mnDumpVT100AsciiPadStart
+1007                         
+1008 c535 a6 80                                  lda     ,x+
+1009                         
+1010                                             ; Printable ASCII: $20 to $7E
+1011 c537 81 20                                  cmpa    #$20
+1012 c539 25 09                                  blo     _mnDumpVT100AsciiDot
+1013                         
+1014 c53b 81 7f                                  cmpa    #$7F
+1015 c53d 24 05                                  bhs     _mnDumpVT100AsciiDot
+1016                         
+1017 c53f 17 05 ff                               lbsr    PutChar
+1018 c542 20 05                                  bra     _mnDumpVT100AsciiNext
+1019                         
+1020                         _mnDumpVT100AsciiDot:
+1021                         
+1022 c544 86 2e                                  lda     #'.'
+1023 c546 17 05 f8                               lbsr    PutChar
+1024                         
+1025                         _mnDumpVT100AsciiNext:
+1026                         
+1027 c549 5a                                     decb
+1028 c54a 20 e5                                  bra     _mnDumpVT100Ascii
+1029                         
+1030                                             ; Complete ASCII column with spaces
+1031                         
+1032                         _mnDumpVT100AsciiPadStart:
+1033                         
+1034 c54c c6 10                                  ldb     #16
+1035 c54e d0 34                                  subb    DumpLineCount
+1036                         
+1037                         _mnDumpVT100AsciiPad:
+1038                         
+1039 c550 c1 00                                  cmpb    #0
+1040 c552 27 08                                  beq     _mnDumpVT100NextLine
+1041                         
+1042 c554 86 20                                  lda     #' '
+1043 c556 17 05 e8                               lbsr    PutChar
+1044                         
+1045 c559 5a                                     decb
+1046 c55a 20 f4                                  bra     _mnDumpVT100AsciiPad
+1047                         
+1048                                             ; Next line
+1049                         
+1050                         _mnDumpVT100NextLine:
+1051                         
+1052 c55c 8e cf 90                               ldx     #STRNewLine
+1053 c55f 17 04 55                               lbsr    WriteString
+1054                         
+1055                                             ; Decrease remaining byte count
+1056 c562 dc 35                                  ldd     DumpRemaining
+1057 c564 d0 34                                  subb    DumpLineCount
+1058 c566 82 00                                  sbca    #0
+1059 c568 dd 35                                  std     DumpRemaining
+1060                         
+1061                                             ; Advance address by 16 bytes
+1062 c56a 31 a8 10                               leay    16,y
+1063                         
+1064 c56d dc 35                                  ldd     DumpRemaining
+1065 c56f 10 27 00 43                            lbeq    _mnDumpVT100Done
+1066                         
+1067 c573 0c 37                                  inc     DumpPageLines
+1068 c575 96 37                                  lda     DumpPageLines
+1069 c577 81 14                                  cmpa    #20
+1070 c579 24 03                                  bhs     _mnDumpVT100Pause
+1071 c57b 16 ff 59                               lbra    _mnDumpVT100Line
+1072                         
+1073                         _mnDumpVT100Pause:
+1074                                             ; Pause after 20 displayed lines
+1075 c57e 86 17                                  lda     #23
+1076 c580 c6 00                                  ldb     #0
+1077 c582 17 03 ea                               lbsr    VT100_CursorPosition
+1078 c585 17 03 de                               lbsr    VT100_EraseToEndOfLine
+1079 c588 8e d0 86                               ldx     #STRDumpContinuePrompt
+1080 c58b 17 04 29                               lbsr    WriteString
+1081                         
+1082                         _mnDumpVT100Wait:
+1083 c58e 17 05 bf                               lbsr    GetCharUntil
+1084 c591 81 20                                  cmpa    #' '
+1085 c593 27 06                                  beq     _mnDumpVT100Continue
+1086 c595 81 51                                  cmpa    #'Q'
+1087 c597 27 11                                  beq     _mnDumpVT100Quit
+1088 c599 20 f3                                  bra     _mnDumpVT100Wait
+1089                         
+1090                         _mnDumpVT100Continue:
+1091 c59b 86 17                                  lda     #23
+1092 c59d c6 00                                  ldb     #0
+1093 c59f 17 03 cd                               lbsr    VT100_CursorPosition
+1094 c5a2 17 03 c1                               lbsr    VT100_EraseToEndOfLine
+1095 c5a5 0f 37                                  clr     DumpPageLines
+1096 c5a7 16 ff 2d                               lbra    _mnDumpVT100Line
+1097                         
+1098                         _mnDumpVT100Quit:
+1099 c5aa 86 17                                  lda     #23
+1100 c5ac c6 00                                  ldb     #0
+1101 c5ae 17 03 be                               lbsr    VT100_CursorPosition
+1102 c5b1 17 03 b2                               lbsr    VT100_EraseToEndOfLine
+1103 c5b4 20 00                                  bra     _mnDumpVT100Done
+1104                         
+1105                         _mnDumpVT100Done:
+1106                         
+1107                                             ; Restore the default scrolling region and command prompt row
+1108 c5b6 17 03 d4                               lbsr    VT100_SendCSI
+1109 c5b9 86 72                                  lda     #'r'
+1110 c5bb 17 05 83                               lbsr    PutChar
+1111 c5be 86 17                                  lda     #23
+1112 c5c0 c6 00                                  ldb     #0
+1113 c5c2 17 03 aa                               lbsr    VT100_CursorPosition
+1114                         
+1115 c5c5 16 fb 8f                               lbra    Mainloop
+1116                         
+1117                         ;	----------------------------------------------------------------------------------------------------
+1118                         ;	COPY Command
+1119                         ;	----------------------------------------------------------------------------------------------------
+1120 c5c8 17 04 42           mnCopy:				lbsr	SkipSpace					;	skip space from current X				
+1121 c5cb 17 05 ab           					lbsr	ReadHexFromString			;	read hexa value = count and store it to D
+1122 c5ce d7 17              					stb		save_count					;	only LSB in B will be used
+1123                         					
+1124 c5d0 a6 80              					lda		,x+							;	check the separator
+1125 c5d2 81 2c              					cmpa	#','
+1126 c5d4 27 09              					beq		_mnCopy2
+1127                         					
+1128 c5d6 8e d1 74           					ldx		#STRSyntErr					;	failed
+1129 c5d9 17 03 db           					lbsr	WriteString					
+1130 c5dc 16 fb 78                           	lbra	Mainloop
+1131                         					
+1132 c5df 17 04 2b           _mnCopy2:			lbsr	SkipSpace					;	skip space from current X	
+1133 c5e2 17 05 94           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+1134                         					
+1135 c5e5 1f 02              					tfr		d,y							;	store D (adress source) in Y										
+1136                         					
+1137 c5e7 a6 80              					lda		,x+							;	check the separator
+1138 c5e9 81 2c              					cmpa	#','
+1139 c5eb 27 09              					beq		_mnCopy3
+1140                         					
+1141 c5ed 8e d1 74           					ldx		#STRSyntErr					;	failed
+1142 c5f0 17 03 c4           					lbsr	WriteString					
+1143 c5f3 16 fb 61                           	lbra	Mainloop
+1144                         					
+1145 c5f6 17 04 14           _mnCopy3:			lbsr	SkipSpace					;	skip space from current X	
+1146 c5f9 17 05 7d           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+1147                         					
+1148 c5fc 1f 01              					tfr		d,x							;	store D (adress destination) in X	
+1149                         					
+1150 c5fe d6 17                                  ldb		save_count					;	reload the count
+1151 c600 c1 00              _mnCopy4:			cmpb	#0
+1152 c602 27 0b              					beq		_mnCopyDone
+1153                         					
+1154 c604 5a                 					decb								;	decrement count in B
+1155                         						
+1156 c605 a6 a4                                  lda     ,y
+1157 c607 a7 84                                  sta     ,x
+1158                                             
+1159 c609 31 21              					leay	1,y							;	next value Y = Y +1
+1160 c60b 30 01              					leax	1,x
+1161 c60d 20 f1              					bra		_mnCopy4
+1162                         					
+1163 c60f 16 fb 45           _mnCopyDone:		lbra	Mainloop					
+1164                         
+1165                         ;	----------------------------------------------------------------------------------------------------
+1166                         ;	ORI Command
+1167 c612 17 03 f8           mnOri:				lbsr	SkipSpace					;	skip space from current X				
+1168 c615 17 05 61           					lbsr	ReadHexFromString			;	read mask to set pointed by X and store it to D
+1169                         					;stb		save1_reg8bits					;	only LSB in B will be used										
+1170 c618 34 04              					pshs	b
+1171                         					
+1172 c61a a6 80              					lda		,x+							;	check the separator
+1173 c61c 81 2c              					cmpa	#','
+1174 c61e 27 09              					beq		_mnOri2
+1175                         					
+1176 c620 8e d1 74           					ldx		#STRSyntErr					;	failed
+1177 c623 17 03 91           					lbsr	WriteString					
+1178 c626 16 fb 2e                           	lbra	Mainloop
+1179                         
+1180 c629 17 03 e1           _mnOri2:			lbsr	SkipSpace					;	skip space from current X	
+1181 c62c 17 05 4a           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+1182                         					
+1183 c62f 1f 01              					tfr		d,x							;	store D in X
+1184 c631 35 04              					puls	b
+1185 c633 ea 84              					orb		,x
+1186 c635 e7 84              					stb		,x
+1187                         					
+1188 c637 16 fb 1d                           	lbra	Mainloop
+1189                         
+1190                         ;	----------------------------------------------------------------------------------------------------
+1191                         ;	ANDI Command
+1192 c63a 17 03 d0           mnAndi:				lbsr	SkipSpace					;	skip space from current X				
+1193 c63d 17 05 39           					lbsr	ReadHexFromString			;	read mask to set pointed by X and store it to D
+1194                         					;stb		save1_reg8bits					;	only LSB in B will be used
+1195 c640 34 04              					pshs	b
+1196                         					
+1197 c642 a6 80              					lda		,x+							;	check the separator
+1198 c644 81 2c              					cmpa	#','
+1199 c646 27 09              					beq		_mnAndi2
+1200                         					
+1201 c648 8e d1 74           					ldx		#STRSyntErr					;	failed
+1202 c64b 17 03 69           					lbsr	WriteString					
+1203 c64e 16 fb 06                           	lbra	Mainloop
+1204                         
+1205 c651 17 05 25           _mnAndi2:			lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+1206                         					
+1207 c654 1f 01              					tfr		d,x							;	store D in X
+1208 c656 35 04              					puls	b
+1209 c658 e4 84              					andb	,x
+1210 c65a e7 84              					stb		,x
+1211                         					
+1212 c65c 16 fa f8                           	lbra	Mainloop
+1213                         					
+1214                         ;	----------------------------------------------------------------------------------------------------
+1215                         ;	SW1 Command
+1216 c65f 3f                 mnSw1:              swi
+1217 c660 16 fa f4           					lbra	Mainloop
+1218                         ;	----------------------------------------------------------------------------------------------------
+1219                         ;	SW2 Command
+1220 c663 10 3f              mnSw2:              swi2
+1221 c665 16 fa ef           					lbra	Mainloop
+1222                         ;	----------------------------------------------------------------------------------------------------
+1223                         ;	SW3 Command
+1224 c668 11 3f              mnSw3:              swi3
+1225 c66a 16 fa ea           					lbra	Mainloop
+1226                         ;	----------------------------------------------------------------------------------------------------
+1227                         ;	BSET Command
+1228 c66d 17 03 9d           mnBset:				lbsr	SkipSpace					;	skip space from current X				
+1229 c670 17 05 06           					lbsr	ReadHexFromString			;	read hexa value as bit number to set pointed by X and store it to D
+1230                         					
+1231 c673 10 83 00 08        					cmpd	#8
+1232 c677 2a 11              					bpl     _mnBset1
+1233 c679 d7 14              					stb		save1_reg8bits					;	only LSB in B will be used as bit number
+1234                         					
+1235 c67b a6 80              					lda		,x+							;	check the separator
+1236 c67d 81 2c              					cmpa	#','
+1237 c67f 27 12              					beq		_mnBset2
+1238                         					
+1239 c681 8e d1 74           					ldx		#STRSyntErr					;	failed
+1240 c684 17 03 30           					lbsr	WriteString					
+1241 c687 16 fa cd                           	lbra	Mainloop
+1242                         					
+1243 c68a 8e d1 7c           _mnBset1:			ldx		#STRHow						;	bit number incorrect
+1244 c68d 17 03 27           					lbsr	WriteString					
+1245 c690 16 fa c4                           	lbra	Mainloop			
+1246                         
+1247 c693 17 03 77           _mnBset2:			lbsr	SkipSpace					;	skip space from current X	
+1248 c696 17 04 e0           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+1249 c699 1f 01              					tfr		d,x							;	store D in X
+1250                         					
+1251 c69b 96 14              					lda		save1_reg8bits					;	A = bit number
+1252 c69d c6 01              					ldb		#$01						;	B = mask
+1253 c69f 81 00              _mnBset3:			cmpa	#0
+1254 c6a1 27 04              					beq		_mnBset4
+1255 c6a3 58                 					lslb	
+1256 c6a4 4a                 					deca
+1257 c6a5 20 f8              					bra		_mnBset3
+1258                         					
+1259 c6a7 ea 84              _mnBset4:          	orb		,x							;	B= B OR (x) 
+1260 c6a9 e7 84              					stb		,x							;	(x) = B
+1261                         
+1262 c6ab 16 fa a9           					lbra	Mainloop
+1263                         
+1264                         ;	----------------------------------------------------------------------------------------------------
+1265                         ;	BCLR Command
+1266 c6ae 17 03 5c           mnBclr:				lbsr	SkipSpace					;	skip space from current X				
+1267 c6b1 17 04 c5           					lbsr	ReadHexFromString			;	read hexa value as bit number to set pointed by X and store it to D
+1268                         					
+1269 c6b4 10 83 00 08        					cmpd	#8
+1270 c6b8 2a 11              					bpl		_mnBclr1
+1271                         					
+1272 c6ba d7 14              					stb		save1_reg8bits					;	only LSB in B will be used as bit number
+1273                         					
+1274 c6bc a6 80              					lda		,x+							;	check the separator
+1275 c6be 81 2c              					cmpa	#','
+1276 c6c0 27 12              					beq		_mnBclr2
+1277                         					
+1278 c6c2 8e d1 74           					ldx		#STRSyntErr					;	failed
+1279 c6c5 17 02 ef           					lbsr	WriteString					
+1280 c6c8 16 fa 8c                           	lbra	Mainloop
+1281                         					
+1282 c6cb 8e d1 7c           _mnBclr1:			ldx		#STRHow						;	bit number incorrect
+1283 c6ce 17 02 e6           					lbsr	WriteString					
+1284 c6d1 16 fa 83                           	lbra	Mainloop	
+1285                         					
+1286 c6d4 17 03 36           _mnBclr2:			lbsr	SkipSpace					;	skip space from current X	
+1287 c6d7 17 04 9f           					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+1288 c6da 1f 01              					tfr		d,x							;	store D in X
+1289                         					
+1290 c6dc 96 14              					lda		save1_reg8bits					;	A = bit number
+1291 c6de c6 fe              					ldb		#$FE						;	B = mask
+1292 c6e0 81 00              _mnBclr3:			cmpa	#0
+1293 c6e2 27 04              					beq		_mnBclr4
+1294 c6e4 59                 					rolb	
+1295 c6e5 4a                 					deca
+1296 c6e6 20 f8              					bra		_mnBclr3
+1297                         					
+1298 c6e8 e4 84              _mnBclr4:          	andb	,x							;	B = B AND (x) 
+1299 c6ea e7 84              					stb		,x							;	(x) = B
+1300                         
+1301 c6ec 16 fa 68           					lbra	Mainloop
+1302                         
+1303                         ;	----------------------------------------------------------------------------------------------------
+1304                         ;	PIA DATA REGISTER Command
+1305 c6ef 17 03 1b           mnPiadr:			lbsr	SkipSpace					;	skip space from current X	
+1306 c6f2 a6 80              					lda		,x+							;	check the port
+1307 c6f4 81 41              					cmpa	#'A'						;	is port A requested ?
+1308 c6f6 27 14              					beq		mnPiadr1					;	Yes port A, else port B
+1309                         							
+1310 c6f8 81 42              					cmpa	#'B'
+1311 c6fa 26 54              					bne		mnPiadr6
+1312                         						
+1313 c6fc 10 8e bc 23        					ldy		#PiaCRB
+1314 c700 10 9f 10           					sty		Pia_CR						;	contains the correct CR according to port A or B
+1315 c703 10 8e bc 22        					ldy		#PiaDDRB
+1316 c707 10 9f 12           					sty		Pia_DDR						;	contains the correct DDR according to port A or B
+1317                         					
+1318 c70a 20 0e              					bra		mnPiadr2
+1319                         					
+1320 c70c 10 8e bc 21        mnPiadr1:			ldy		#PiaCRA
+1321 c710 10 9f 10           					sty		Pia_CR						;	contains the correct CR according to port A or B
+1322 c713 10 8e bc 20        					ldy		#PiaDDRA
+1323 c717 10 9f 12           					sty		Pia_DDR						;	contains the correct DDR according to port A or B
+1324                         					
+1325 c71a a6 80              mnPiadr2:			lda		,x+							;	check the separator
+1326 c71c 81 2c              					cmpa	#','
+1327 c71e 20 09              					bra     mnPiadr3
+1328                                             
+1329 c720 8e d1 74           					ldx		#STRSyntErr					;	failed
+1330 c723 17 02 91           					lbsr	WriteString					
+1331 c726 16 fa 2e                           	lbra	Mainloop
+1332                         					
+1333 c729 a6 80              mnPiadr3:			lda		,x+							;	check the separator
+1334 c72b 81 49              					cmpa	#'I'
+1335 c72d 27 04              					beq		mnPiadr4
+1336                         
+1337 c72f c6 ff              					ldb		#PIA_OUTUTS					;	PINs will be in Output
+1338 c731 20 02              					bra		mnPiadr5
+1339                         					
+1340 c733 c6 00              mnPiadr4:			ldb		#PIA_INPUTS					;	PINs will be in Input
+1341                         
+1342                         					
+1343 c735 86 fb              mnPiadr5:			lda		#$FB						;	clear bit DDR to access to DDR register
+1344 c737 a4 9f 00 10        					anda	[Pia_CR]
+1345 c73b a7 9f 00 10        					sta		[Pia_CR]
+1346                         					
+1347 c73f e7 9f 00 12        					stb		[Pia_DDR]					;	set Direction register, b contains the good value
+1348                         					
+1349                         					
+1350 c743 86 04                                  lda		#$04						;	Set the DDR bit to enable next access to Data Register
+1351 c745 aa 9f 00 10        					ora		[Pia_CR]
+1352 c749 a7 9f 00 10        					sta		[Pia_CR]
+1353                         					
+1354 c74d 16 fa 07                               lbra	Mainloop
+1355                         					
+1356 c750 8e d1 84           mnPiadr6:			ldx		#STRWhat					;	Misunderstood: isn't port A or B....
+1357 c753 17 02 61           					lbsr	WriteString
+1358 c756 16 f9 fe                               lbra	Mainloop
+1359                         	
+1360                         ;	----------------------------------------------------------------------------------------------------
+1361                         ;	PIA RD Command
+1362 c759 17 02 b1           mnPiard:			lbsr	SkipSpace					;	skip space from current X	
+1363 c75c a6 80              					lda		,x+							;	check the port
+1364 c75e 81 41              					cmpa	#'A'						;	is port A requested ?
+1365 c760 27 0a              					beq		mnPiard1				
+1366                         
+1367 c762 81 42              					cmpa	#'B'
+1368 c764 26 2c              					bne		mnPiard3
+1369                         					
+1370 c766 10 8e bc 22        					ldy		#PiaORB
+1371 c76a 20 04              					bra		mnPiard2
+1372                         					
+1373 c76c 10 8e bc 20        mnPiard1:			ldy		#PiaORA
+1374                         
+1375 c770 86 24              mnPiard2:			lda		#'$'						;	symbol for data to display
+1376 c772 17 03 cc           					lbsr	PutChar						;	display
+1377 c775 a6 a4              					lda		0,y							;	load A with the content of PIA DDRx
+1378 c777 17 02 d2           					lbsr	WriteHexByte				;	display A
+1379                         					
+1380                                                                     
+1381 c77a 86 20              					lda		#' '						;	separator
+1382 c77c 17 03 c2           					lbsr	PutChar						;	display					
+1383                                                 
+1384 c77f 86 62              					lda		#'b'						;	symbol for data to display
+1385 c781 17 03 bd           					lbsr	PutChar						;	display
+1386 c784 a6 a4              					lda		0,y							;	reload A with the content of PIA DDRx
+1387 c786 17 02 d5           					lbsr	WriteBinByte				;	display A
+1388                         							
+1389 c789 8e cf 90           					ldx		#STRNewLine
+1390 c78c 17 02 28                           	lbsr	WriteString
+1391                         					
+1392 c78f 16 f9 c5           					lbra	Mainloop
+1393                         					
+1394 c792 8e d1 84           mnPiard3:			ldx		#STRWhat
+1395 c795 17 02 1f           					lbsr	WriteString
+1396 c798 16 f9 bc                               lbra	Mainloop					
+1397                         ;	----------------------------------------------------------------------------------------------------
+1398                         ;	PIA WR Command
+1399 c79b 17 02 6f           mnPiawr:			lbsr	SkipSpace					;	skip space from current X				
+1400 c79e 17 03 d8           					lbsr	ReadHexFromString			;	read hexa value to write pointed by X and store it to D
+1401                         					;stb	save1_reg8bits					;	only LSB in B will be used
+1402                         					
+1403 c7a1 a6 80              					lda		,x+							;	check the separator
+1404 c7a3 81 2c              					cmpa	#','
+1405 c7a5 27 09              					beq		_mnPiawr2
+1406                         					
+1407 c7a7 8e d1 74           					ldx		#STRSyntErr					;	failed
+1408 c7aa 17 02 0a           					lbsr	WriteString					
+1409 c7ad 16 f9 a7                           	lbra	Mainloop
+1410                         					
+1411 c7b0 17 02 5a           _mnPiawr2:			lbsr	SkipSpace					;	skip space from current X	
+1412 c7b3 a6 80              					lda		,x+							;	get the correct PIA port A or B to write
+1413 c7b5 81 41              					cmpa	#'A'
+1414 c7b7 27 0a              					beq		_mnPiawr3
+1415                         				
+1416 c7b9 81 42              					cmpa	#'B'
+1417 c7bb 26 0f              					bne		_mnPiawr5
+1418                         					
+1419 c7bd 10 8e bc 22        					ldy		#PiaORB
+1420 c7c1 20 04              					bra		_mnPiawr4
+1421                         					
+1422 c7c3 10 8e bc 20        _mnPiawr3:			ldy		#PiaORA
+1423                         
+1424 c7c7 e7 a4              _mnPiawr4:			stb		0,y							;	B already contains the value to write				
+1425 c7c9 16 f9 8b                               lbra	Mainloop
+1426                         					
+1427 c7cc 8e d1 84           _mnPiawr5:			ldx		#STRWhat
+1428 c7cf 17 01 e5           					lbsr	WriteString
+1429 c7d2 16 f9 82                               lbra	Mainloop					
+1430                         ;	----------------------------------------------------------------------------------------------------
+1431                         ;	MEMTEST Command
+1432                         
+1433                         mnMemTest:
+1434 c7d5 0d 31                                  tst     VT100Mode
+1435 c7d7 27 05                                  beq     _mnMemTestClassic
+1436                         
+1437 c7d9 17 00 19                               lbsr    MemTestDisplay
+1438 c7dc 20 06                                  bra     _mnMemTestRun
+1439                         
+1440                         _mnMemTestClassic:
+1441 c7de 8e d0 0d                               ldx     #STRMemTest
+1442 c7e1 17 01 d3                               lbsr    WriteString
+1443                         
+1444                         _mnMemTestRun:
+1445 c7e4 17 03 d8                               lbsr    MemTest
+1446                         
+1447                                             ; En VT100, placer le prompt sur la dernière ligne
+1448 c7e7 0d 31                                  tst     VT100Mode
+1449 c7e9 27 07                                  beq     _mnMemTestReturn
+1450                         
+1451 c7eb 86 17                                  lda     #23             ; Dernière ligne (24 lignes)
+1452 c7ed c6 00                                  ldb     #0
+1453 c7ef 17 01 7d                               lbsr    VT100_CursorPosition
+1454                         
+1455                         _mnMemTestReturn:
+1456 c7f2 16 f9 62                               lbra    Mainloop
+1457                         
+1458                         ; Display memory test screen
+1459                         
+1460                         MemTestDisplay:
+1461                         
+1462 c7f5 17 01 2a                               lbsr    VT100_ClearScreen
+1463                         
+1464                                             ; Titre - ligne 0, largeur complète en vidéo inverse
+1465 c7f8 17 01 0b                               lbsr    VT100_ReverseOn
+1466                         
+1467 c7fb 86 00                                  lda     #0
+1468 c7fd c6 00                                  ldb     #0
+1469 c7ff 17 01 6d                               lbsr    VT100_CursorPosition
+1470                         
+1471 c802 8e ce f3                               ldx     #STRVT100BlankLine
+1472 c805 17 01 af                               lbsr    WriteString
+1473                         
+1474                                             ; Titre centré sur la ligne 0
+1475 c808 86 00                                  lda     #0
+1476 c80a c6 19                                  ldb     #25
+1477 c80c 17 01 60                               lbsr    VT100_CursorPosition
+1478                         
+1479 c80f 8e d0 e0                               ldx     #STRVT100MemTestTitle
+1480 c812 17 01 a2                               lbsr    WriteString
+1481                         
+1482 c815 17 00 fc                               lbsr    VT100_ReverseOff
+1483                         
+1484                                             ; Description
+1485 c818 86 05                                  lda     #5
+1486 c81a c6 1b                                  ldb     #27
+1487 c81c 8e d0 fe                               ldx     #STRVT100MemTestLabel
+1488 c81f 17 00 c2                               lbsr    VT100_WriteAt
+1489                         
+1490                                             ; Progress bar
+1491 c822 86 08                                  lda     #8
+1492 c824 c6 14                                  ldb     #20
+1493 c826 8e d1 19                               ldx     #STRVT100MemTestBar
+1494 c829 17 00 b8                               lbsr    VT100_WriteAt
+1495                         
+1496 c82c 39                                     rts
+1497                         ;	----------------------------------------------------------------------------------------------------
+1498                         ;	CLEAR Command
+1499 c82d 0d 31              mnClear:			tst     VT100Mode
+1500 c82f 27 06                                  beq     _mnClearEnd
+1501                         
+1502 c831 17 00 ee                               lbsr    VT100_ClearScreen
+1503 c834 17 00 f9                               lbsr    VT100_CursorHome
+1504                         
+1505 c837 16 f9 1d           _mnClearEnd:        lbra    Mainloop								
+1506                         
+1507                         ;	----------------------------------------------------------------------------------------------------
+1508                         ; 	Display VT-100 HELP screen
+1509                         ; 	Screen: 80 columns x 24 rows
+1510                         ;	----------------------------------------------------------------------------------------------------
+1511                         
+1512                         VT100_DisplayHelp:
+1513 c83a 17 00 e5                               lbsr    VT100_ClearScreen
+1514                         
+1515                                             ; Header - centered on a full-width reverse video line
+1516 c83d 17 00 c6                               lbsr    VT100_ReverseOn
+1517 c840 86 00                                  lda     #0
+1518 c842 c6 00                                  ldb     #0
+1519 c844 17 01 28                               lbsr    VT100_CursorPosition
+1520 c847 8e ce f3                               ldx     #STRVT100BlankLine
+1521 c84a 17 01 6a                               lbsr    WriteString
+1522 c84d 86 00                                  lda     #0
+1523 c84f c6 1d                                  ldb     #29
+1524 c851 17 01 1b                               lbsr    VT100_CursorPosition
+1525 c854 8e cd 42                               ldx     #STRVT100HelpHeader
+1526 c857 17 01 5d                               lbsr    WriteString
+1527 c85a 17 00 b7                               lbsr    VT100_ReverseOff
+1528                         
+1529                                             ; SYSTEM - left column
+1530 c85d 86 02                                  lda     #2
+1531 c85f c6 02                                  ldb     #2
+1532 c861 8e cd 59                               ldx     #STRHelpSystem
+1533 c864 17 00 76                               lbsr    VT100_WriteReverseAt
+1534                         
+1535 c867 86 03                                  lda     #3
+1536 c869 c6 02                                  ldb     #2
+1537 c86b 8e cd 7e                               ldx     #STRHelpSystemCmd
+1538 c86e 17 00 73                               lbsr    VT100_WriteAt
+1539                         
+1540                                             ; MEMORY - right column
+1541 c871 86 02                                  lda     #2
+1542 c873 c6 2a                                  ldb     #42
+1543 c875 8e cd a3                               ldx     #STRHelpMemory
+1544 c878 17 00 62                               lbsr    VT100_WriteReverseAt
+1545                         
+1546 c87b 86 03                                  lda     #3
+1547 c87d c6 2a                                  ldb     #42
+1548 c87f 8e cd c8                               ldx     #STRHelpMemoryCmd1
+1549 c882 17 00 5f                               lbsr    VT100_WriteAt
+1550                         
+1551 c885 86 04                                  lda     #4
+1552 c887 c6 2a                                  ldb     #42
+1553 c889 8e cd eb                               ldx     #STRHelpMemoryCmd2
+1554 c88c 17 00 55                               lbsr    VT100_WriteAt
+1555                         
+1556                                             ; PROGRAMS - left column
+1557 c88f 86 07                                  lda     #7
+1558 c891 c6 02                                  ldb     #2
+1559 c893 8e ce 0e                               ldx     #STRHelpPrograms
+1560 c896 17 00 44                               lbsr    VT100_WriteReverseAt
+1561                         
+1562 c899 86 08                                  lda     #8
+1563 c89b c6 02                                  ldb     #2
+1564 c89d 8e ce 33                               ldx     #STRHelpProgramsCmd
+1565 c8a0 17 00 41                               lbsr    VT100_WriteAt
+1566                         
+1567                                             ; HARDWARE - right column
+1568 c8a3 86 07                                  lda     #7
+1569 c8a5 c6 2a                                  ldb     #42
+1570 c8a7 8e ce 4c                               ldx     #STRHelpHardware
+1571 c8aa 17 00 30                               lbsr    VT100_WriteReverseAt
+1572                         
+1573 c8ad 86 08                                  lda     #8
+1574 c8af c6 2a                                  ldb     #42
+1575 c8b1 8e ce 71                               ldx     #STRHelpHardwareCmd1
+1576 c8b4 17 00 2d                               lbsr    VT100_WriteAt
+1577                         
+1578 c8b7 86 09                                  lda     #9
+1579 c8b9 c6 2a                                  ldb     #42
+1580 c8bb 8e ce 8b                               ldx     #STRHelpHardwareCmd2
+1581 c8be 17 00 23                               lbsr    VT100_WriteAt
+1582                         
+1583                                             ; TERMINAL - left column
+1584 c8c1 86 0c                                  lda     #12
+1585 c8c3 c6 02                                  ldb     #2
+1586 c8c5 8e ce b0                               ldx     #STRHelpTerminal
+1587 c8c8 17 00 12                               lbsr    VT100_WriteReverseAt
+1588                         
+1589 c8cb 86 0d                                  lda     #13
+1590 c8cd c6 02                                  ldb     #2
+1591 c8cf 8e ce d5                               ldx     #STRHelpTerminalCmd
+1592 c8d2 17 00 0f                               lbsr    VT100_WriteAt
+1593                         
+1594                                             ; Command prompt
+1595 c8d5 86 17                                  lda     #23
+1596 c8d7 c6 00                                  ldb     #0
+1597 c8d9 17 00 93                               lbsr    VT100_CursorPosition
+1598                         
+1599 c8dc 39                                     rts
+1600                         ;	----------------------------------------------------------------------------------------------------
+1601                         ; 	Display reverse video string at position
+1602                         ; 	Input:
+1603                         ;   A = row
+1604                         ;   B = column
+1605                         ;   X = string address
+1606                         
+1607                         VT100_WriteReverseAt:
+1608 c8dd 17 00 8f                               lbsr    VT100_CursorPosition
+1609 c8e0 17 00 08                               lbsr    VT100_WriteReverse
+1610 c8e3 39                                     rts					
+1611                         ;	----------------------------------------------------------------------------------------------------
+1612                         ; 	Display string at VT-100 cursor position
+1613                         ; 	Input:
+1614                         ;   A = row
+1615                         ;   B = column
+1616                         ;   X = string address
+1617                         
+1618                         VT100_WriteAt:
+1619 c8e4 17 00 88                               lbsr    VT100_CursorPosition
+1620 c8e7 17 00 cd                               lbsr    WriteString
+1621 c8ea 39                                     rts
+1622                         ;	----------------------------------------------------------------------------------------------------
+1623                         ; 	Display a reverse video string
+1624                         ; 	Input:
+1625                         ;   X = string address
+1626                         
+1627                         VT100_WriteReverse:
+1628 c8eb 34 10                                  pshs    x
+1629                         
+1630 c8ed 17 00 16                               lbsr    VT100_ReverseOn
+1631                         
+1632 c8f0 35 10                                  puls    x
+1633 c8f2 17 00 c2                               lbsr    WriteString
+1634                         
+1635 c8f5 17 00 1c                               lbsr    VT100_ReverseOff
+1636 c8f8 39                                     rts					
+1637                         ;   ----------------------------------------------------------------------------------------------------
+1638                         ;   Send a two-byte ESC sequence
+1639                         ;   Input: A = command character
+1640                         
+1641                         VT100_SendEscape:
+1642 c8f9 34 02                                  pshs    a
+1643                         
+1644 c8fb 86 1b                                  lda     #$1B                    ; ESC
+1645 c8fd 17 02 41                               lbsr    PutChar
+1646                         
+1647 c900 35 02                                  puls    a
+1648 c902 17 02 3c                               lbsr    PutChar
+1649                         
+1650 c905 39                                     rts
+1651                         
+1652                         ; --------------------------------------------------------------------
+1653                         ; Reverse video ON
+1654                         ; VT-100 : CSI 7 m
+1655                         ; --------------------------------------------------------------------
+1656                         
+1657                         VT100_ReverseOn:
+1658 c906 17 00 84                               lbsr    VT100_SendCSI
+1659 c909 86 37                                  lda     #'7'
+1660 c90b 17 02 33                               lbsr    PutChar
+1661 c90e 86 6d                                  lda     #'m'
+1662 c910 17 02 2e                               lbsr    PutChar
+1663 c913 39                                     rts
+1664                         
+1665                         ; --------------------------------------------------------------------
+1666                         ; Reverse video OFF
+1667                         ; VT-100 : CSI 0 m
+1668                         ; --------------------------------------------------------------------
+1669                         
+1670                         VT100_ReverseOff:
+1671 c914 17 00 76                               lbsr    VT100_SendCSI
+1672 c917 86 30                                  lda     #'0'
+1673 c919 17 02 25                               lbsr    PutChar
+1674 c91c 86 6d                                  lda     #'m'
+1675 c91e 17 02 20                               lbsr    PutChar
+1676 c921 39                                     rts
+1677                         
+1678                         ;   ----------------------------------------------------------------------------------------------------
+1679                         ;   Clear screen
+1680                         ;   VT-100 : CSI 2 J
+1681                         
+1682                         VT100_ClearScreen:
+1683 c922 17 00 68                               lbsr    VT100_SendCSI
+1684 c925 86 32                                  lda     #'2'
+1685 c927 17 02 17                               lbsr    PutChar
+1686 c92a 86 4a                                  lda     #'J'
+1687 c92c 17 02 12                               lbsr    PutChar
+1688 c92f 39                                     rts
+1689                         
+1690                         ;   ----------------------------------------------------------------------------------------------------
+1691                         ;   Cursor home
+1692                         ;   VT-100 : CSI H
+1693                         
+1694                         VT100_CursorHome:
+1695 c930 17 00 5a                               lbsr    VT100_SendCSI
+1696 c933 86 48                                  lda     #'H'
+1697 c935 17 02 09                               lbsr    PutChar
+1698 c938 39                                     rts
+1699                         
+1700                         ;   ----------------------------------------------------------------------------------------------------
+1701                         ;   Cursor up
+1702                         ;   VT-100 : CSI A
+1703                         
+1704                         VT100_CursorUp:
+1705 c939 17 00 51                               lbsr    VT100_SendCSI
+1706 c93c 86 41                                  lda     #'A'
+1707 c93e 17 02 00                               lbsr    PutChar
+1708 c941 39                                     rts
+1709                         
+1710                         ;   ----------------------------------------------------------------------------------------------------
+1711                         ;   Cursor down
+1712                         ;   VT-100 : CSI B
+1713                         
+1714                         VT100_CursorDown:
+1715 c942 17 00 48                               lbsr    VT100_SendCSI
+1716 c945 86 42                                  lda     #'B'
+1717 c947 17 01 f7                               lbsr    PutChar
+1718 c94a 39                                     rts
+1719                         
+1720                         ;   ----------------------------------------------------------------------------------------------------
+1721                         ;   Cursor right
+1722                         ;   VT-100 : CSI C
+1723                         
+1724                         VT100_CursorRight:
+1725 c94b 17 00 3f                               lbsr    VT100_SendCSI
+1726 c94e 86 43                                  lda     #'C'
+1727 c950 17 01 ee                               lbsr    PutChar
+1728 c953 39                                     rts
+1729                         
+1730                         ;   ----------------------------------------------------------------------------------------------------
+1731                         ;   Cursor left
+1732                         ;   VT-100 : CSI D
+1733                         
+1734                         VT100_CursorLeft:
+1735 c954 17 00 36                               lbsr    VT100_SendCSI
+1736 c957 86 44                                  lda     #'D'
+1737 c959 17 01 e5                               lbsr    PutChar
+1738 c95c 39                                     rts
+1739                         
+1740                         ;   ----------------------------------------------------------------------------------------------------
+1741                         ;   Erase to end of screen
+1742                         ;   VT-100 : CSI J
+1743                         
+1744                         VT100_EraseToEndOfScreen:
+1745 c95d 17 00 2d                               lbsr    VT100_SendCSI
+1746 c960 86 4a                                  lda     #'J'
+1747 c962 17 01 dc                               lbsr    PutChar
+1748 c965 39                                     rts
+1749                         
+1750                         ;   ----------------------------------------------------------------------------------------------------
+1751                         ;   Erase to end of line
+1752                         ;   VT-100 : CSI K
+1753                         
+1754                         VT100_EraseToEndOfLine:
+1755 c966 17 00 24                               lbsr    VT100_SendCSI
+1756 c969 86 4b                                  lda     #'K'
+1757 c96b 17 01 d3                               lbsr    PutChar
+1758 c96e 39                                     rts
+1759                         ;   ----------------------------------------------------------------------------------------------------
+1760                         ;   Set cursor position
+1761                         ;   Input: A = row (0-based)
+1762                         ;          B = column (0-based)
+1763                         ;   VT-100 : CSI row+1 ; column+1 H
+1764                         
+1765                         VT100_CursorPosition:
+1766 c96f 34 06                                  pshs    d
+1767                         
+1768 c971 17 00 19                               lbsr    VT100_SendCSI
+1769 c974 a6 e4                                  lda     ,s
+1770 c976 4c                                     inca
+1771 c977 17 00 1e                               lbsr    VT100_WriteParam
+1772 c97a 86 3b                                  lda     #';'
+1773 c97c 17 01 c2                               lbsr    PutChar
+1774                         
+1775 c97f a6 61                                  lda     1,s
+1776 c981 4c                                     inca
+1777 c982 17 00 13                               lbsr    VT100_WriteParam
+1778 c985 86 48                                  lda     #'H'
+1779 c987 17 01 b7                               lbsr    PutChar
+1780                         
+1781 c98a 35 06                                  puls    d
+1782 c98c 39                                     rts					
+1783                         
+1784                         ;   Send the VT-100 CSI introducer: ESC [
+1785                         VT100_SendCSI:
+1786 c98d 86 1b                                  lda     #$1B
+1787 c98f 17 01 af                               lbsr    PutChar
+1788 c992 86 5b                                  lda     #'['
+1789 c994 17 01 aa                               lbsr    PutChar
+1790 c997 39                                     rts
+1791                         
+1792                         ;   Write a two-digit decimal CSI parameter (terminal row/column range: 1-99)
+1793                         ;   Input: A = value
+1794                         VT100_WriteParam:
+1795 c998 34 06                                  pshs    a,b
+1796 c99a 5f                                     clrb
+1797                         _VT100_WriteParamTens:
+1798 c99b 81 0a                                  cmpa    #10
+1799 c99d 25 05                                  blo     _VT100_WriteParamDigits
+1800 c99f 80 0a                                  suba    #10
+1801 c9a1 5c                                     incb
+1802 c9a2 20 f7                                  bra     _VT100_WriteParamTens
+1803                         
+1804                         _VT100_WriteParamDigits:
+1805 c9a4 34 02                                  pshs    a
+1806 c9a6 1f 98                                  tfr     b,a
+1807 c9a8 8b 30                                  adda    #'0'
+1808 c9aa 17 01 94                               lbsr    PutChar
+1809 c9ad 35 02                                  puls    a
+1810 c9af 8b 30                                  adda    #'0'
+1811 c9b1 17 01 8d                               lbsr    PutChar
+1812 c9b4 32 62                                  leas    2,s
+1813 c9b6 39                                     rts
+1814                         ;	----------------------------------------------------------------------------------------------------
+1815                         ;	Write a string on the ACIA/Terminal Console
+1816                         ;	X = address of the string to write
+1817                         
+1818 c9b7 34 13              WriteString			pshs	a,x,cc
+1819 c9b9 a6 80              WSloop:				lda		,x+
+1820 c9bb 27 05              					beq		WS_done
+1821 c9bd 17 01 81           					lbsr	PutChar
+1822 c9c0 20 f7              					bra		WSloop
+1823                         					
+1824 c9c2 35 13              WS_done:			puls	a,x,cc
+1825 c9c4 39                 					rts
+1826                         
+1827                         ;	----------------------------------------------------------------------------------------------------
+1828                         ; Read a string from the ACIA/Terminal Console
+1829                         ; arguments:	X = pointer to string buffer
+1830                         ;				B = maximum character count in B
+1831                         ; returns:		string copied to buffer
+1832                         ; destroys:		A,B
+1833                         
+1834 c9c5 34 10              ReadString:			pshs	x					;	save buffer origin
+1835                         
+1836 c9c7 5a                 					decb						;	leave room for null char.
+1837 c9c8 3a                 					abx							;	save buffer end
+1838 c9c9 34 10              					pshs	x
+1839 c9cb ae 62              					ldx		RDSTRBUFSTART,s		;	restore buffer origin
+1840                         					
+1841 c9cd 17 01 80           rl_getchar:			lbsr	GetCharUntil
+1842 c9d0 81 0a              					cmpa	#NLCHAR				;	return could be CR or LF
+1843 c9d2 27 30              					beq		rl_linedone
+1844                         					
+1845 c9d4 81 0d              					cmpa	#CRCHAR
+1846 c9d6 27 2c              					beq		rl_linedone
+1847                         		
+1848 c9d8 81 08              					cmpa	#BACKSPACECHAR		;	handle delete or backspace
+1849 c9da 27 0f              					beq		rl_deletechar
+1850                         		
+1851 c9dc 81 7f              					cmpa	#DELETECHAR
+1852 c9de 27 0b              					beq		rl_deletechar
+1853                         					
+1854                         					; lbsr	VALIDATE_ALL		;	validate character
+1855                         					; bvs		rl_getchar
+1856                         					
+1857 c9e0 ac e4              rl_storechar:		cmpx	RDSTRBUFEND,s		;	max amount of characters typed?
+1858 c9e2 2c e9              					bge		rl_getchar			;	yes, don't store character
+1859                         					
+1860 c9e4 17 01 5a           					lbsr	PutChar				;	echo character
+1861 c9e7 a7 80              					sta		,x+					;	store char in buffer
+1862 c9e9 20 e2              					bra		rl_getchar
+1863                         					
+1864 c9eb ac 62              rl_deletechar:		cmpx	RDSTRBUFSTART,s		;	don't delete if at first char
+1865 c9ed 27 de              					beq		rl_getchar
+1866                         		
+1867 c9ef 86 08              					lda		#$08
+1868 c9f1 17 01 4d           					lbsr	PutChar				;	send delete sequence (\b space \b)
+1869                         		
+1870 c9f4 86 20              					lda		#$20
+1871 c9f6 17 01 48           					lbsr	PutChar
+1872                         		
+1873 c9f9 86 08              					lda		#$08
+1874 c9fb 17 01 43           					lbsr	PutChar
+1875                         		
+1876 c9fe 86 00              					lda		#0					;	overwrite last char with 0
+1877 ca00 a7 82              					sta		,-x
+1878 ca02 20 c9              					bra		rl_getchar
+1879                         					
+1880 ca04 86 00              rl_linedone:		lda		#0					;	null-terminate the string
+1881 ca06 a7 80              					sta		,x+
+1882                         					
+1883 ca08 32 62              					leas	2,s					;	throw away end address
+1884 ca0a 35 10              					puls	x					;	restore X
+1885                         					
+1886 ca0c 39                 					rts
+1887                         
+1888                         ;	----------------------------------------------------------------------------------------------------
+1889                         ;	register: X = string where to skip space
+1890                         ;	output: X = next character not equal to SPACE
+1891                         
+1892 ca0d a6 84              SkipSpace:    		lda    ,x
+1893 ca0f 81 20              					cmpa   #SPACE
+1894 ca11 26 04              					bne    SkipSpaceEnd
+1895 ca13 30 01              					leax   1,x   
+1896 ca15 20 f6              					bra    SkipSpace
+1897 ca17 39                 SkipSpaceEnd:  		rts
+1898                         
+1899                         					
+1900                         ;	----------------------------------------------------------------------------------------------------
+1901                         ;	compare the strings
+1902                         ;	register: X = prompt line string
+1903                         ;	register: Y = reference string
+1904                         ;	CCR.Z = 1 if equal else 0
+1905                         ;	output:	x point to the next character to compare after the recognized sub-string reference
+1906                         ;
+1907                         ;	ex:	X = "READ FFFE"		Y = "READ"
+1908                         
+1909 ca18 34 22              CompareString:		pshs	a,y
+1910                         
+1911 ca1a a6 a0              _CompareString:		lda		,y+						;	get a character from reference string
+1912 ca1c 81 00              					cmpa	#0						;	compare to EOS
+1913 ca1e 27 0b              					beq		_CMPStringdone			;	YES, end of string
+1914                         					
+1915 ca20 a1 80              					cmpa	,x+						;	compare this ref character with the entered
+1916 ca22 26 02              					bne		_CMPStringfailed		;	different
+1917                         										
+1918 ca24 20 f4              					bra		_CompareString			;	continue
+1919                         					
+1920 ca26 35 22              _CMPStringfailed:	puls	a,y
+1921 ca28 1c fb              					andcc	#$FB					;	clear bit Z					
+1922 ca2a 39                 					rts
+1923                         					
+1924 ca2b 35 22              _CMPStringdone:		puls	a,y
+1925 ca2d 1a 04              					orcc	#$04					;	set bit Z			
+1926 ca2f 39                 					rts			
+1927                         
+1928                         ;	----------------------------------------------------------------------------------------------------
+1929                         ;	compare the strings
+1930                         ;	register: X = string where to find inside the second
+1931                         ;	register: Y = second string
+1932                         ;	CCR.Z = 1 if equal else 0
+1933                         
+1934 ca30 34 22              StartWithString:	pshs	a,y
+1935                         
+1936 ca32 a6 80              _StartWithString:	lda		,x+
+1937 ca34 a1 a0              					cmpa	,y+
+1938 ca36 26 0a              					bne		_StartWithfailed
+1939                         					
+1940 ca38 81 00              					cmpa	#0                      ;   end if null termintated
+1941 ca3a 27 0b              					beq		_StartWithdone
+1942                                             
+1943 ca3c 81 20                                  cmpa	#' '                    ;   end if space
+1944 ca3e 27 07              					beq		_StartWithdone
+1945                                             
+1946 ca40 20 f0              					bra		_StartWithString
+1947                         				
+1948 ca42 35 22              _StartWithfailed:	puls	a,y
+1949 ca44 1c fb              					andcc	#$FB					;	clear bit Z					
+1950 ca46 39                 					rts
+1951                         					
+1952 ca47 35 22              _StartWithdone:		puls	a,y
+1953 ca49 1a 04              					orcc	#$04					;	set bit Z			
+1954 ca4b 39                 					rts			
+1955                         					
+1956                         ;	----------------------------------------------------------------------------------------------------
+1957                         ;	Write a byte in hexadecimal on the ACIA/Terminal Console
+1958                         ;	register: A = byte to display
+1959                         			
+1960 ca4c 34 01              WriteHexByte		pshs	cc
+1961 ca4e 46                 					rora
+1962 ca4f 46                 					rora
+1963 ca50 46                 					rora
+1964 ca51 46                 					rora
+1965 ca52 8d 2e              					bsr		PutHexChar
+1966 ca54 46                 					rora
+1967 ca55 46                 					rora
+1968 ca56 46                 					rora
+1969 ca57 46                 					rora
+1970 ca58 46                 					rora
+1971 ca59 8d 27              					bsr		PutHexChar
+1972 ca5b 35 01              					puls	cc
+1973 ca5d 39                 					rts
+1974                         
+1975                         ;	----------------------------------------------------------------------------------------------------
+1976                         ;	Write a byte in hexadecimal on the ACIA/Terminal Console
+1977                         ;	register: A = byte to display
+1978                         
+1979 ca5e 34 05              WriteBinByte:		pshs	b,cc
+1980 ca60 c6 80              					ldb		#$80
+1981                         					
+1982 ca62 d7 14              _WriteBinByte1:		stb		save1_reg8bits
+1983 ca64 34 02                                  pshs    a
+1984 ca66 94 14              					anda	save1_reg8bits
+1985 ca68 27 09              					beq		_WriteBinByte2			;	bit = 0
+1986                         					
+1987 ca6a 86 31              					lda		#'1'
+1988 ca6c 17 00 d2           					lbsr	PutChar
+1989 ca6f 35 02              					puls	a
+1990 ca71 20 07              					bra		_WriteBinByte3
+1991                         					
+1992 ca73 86 30              _WriteBinByte2:     lda		#'0'
+1993 ca75 17 00 c9           					lbsr	PutChar
+1994 ca78 35 02              					puls	a
+1995                         
+1996 ca7a 54                 _WriteBinByte3:		lsrb							;	A >> 1		    
+1997 ca7b 27 02              					beq		_WriteBinByte			;	A = 0 ?
+1998 ca7d 20 e3              					bra		_WriteBinByte1
+1999                         					
+2000 ca7f 35 05              _WriteBinByte:		puls	b,cc
+2001 ca81 39                 					rts
+2002                         					
+2003                         ;	----------------------------------------------------------------------------------------------------
+2004                         ;	Convert the LSB content of register A to ASCI representation and call PutChar to display it
+2005 ca82 34 03              PutHexChar			pshs	a,cc
+2006 ca84 84 0f              					anda	#$0F
+2007 ca86 8b 30              					adda	#'0'
+2008 ca88 81 39              					cmpa	#'9'
+2009 ca8a 2f 02              					ble		_PutHexChar1
+2010                         					
+2011 ca8c 8b 07              					adda	#7
+2012 ca8e 17 00 b0           _PutHexChar1		lbsr	PutChar
+2013 ca91 35 03              					puls	a,cc
+2014 ca93 39                 					rts
+2015                         
+2016                         ;	----------------------------------------------------------------------------------------------------
+2017                         ;	Write on the terminal, the content of the last byte of the buffer (4-bytes) pointed by X
+2018                         ;	Print only 2 digit on this end byte
+2019                         ;	Number at that location is destroyed by the process.
+2020                         
+2021 ca94 34 76              WriteDecimal2D:		pshs	a,b,x,y,u
+2022                         							
+2023 ca96 17 00 7a           					lbsr 	bin2bcd             ;	Convert to bcd
+2024                         
+2025 ca99 8e 00 1c                   			ldx 	#bcdbuf             ;	Traverse 5-byte buffer.
+2026 ca9c 30 04              					leax	4,x					;	Point to the last byte
+2027                         					
+2028 ca9e a6 84              					lda 	,x
+2029                                             
+2030 caa0 17 ff a9           					lbsr	WriteHexByte		;	FIX: More quick to reuse this routine
+2031                         					
+2032                         					;pshs    a
+2033                         					;lsra
+2034                         					;lsra
+2035                         					;lsra
+2036                         					;lsra                        ;	Extract higher digit from bcd byte.
+2037                         					;adda 	#'0'								
+2038                         					;lbsr	PutChar				;	A contents a character > '0'
+2039                         					
+2040                         					;puls    a
+2041                         					;anda 	#$0F				;	Extract lower digit.
+2042                         					;adda 	#'0'	                    
+2043                         					;lbsr 	PutChar						
+2044                         						
+2045 caa3 86 04              					lda 	#4				
+2046 caa5 6f 80              _WriteDecimal2D1:	clr 	,x+					;	Clear the 4-byte buffer.
+2047 caa7 4a                 					deca
+2048 caa8 26 fb              					bne 	_WriteDecimal2D1
+2049                         										
+2050 caaa 35 76              					puls	a,b,x,y,u
+2051                         										
+2052 caac 39                 					rts
+2053                         					
+2054                         ;	----------------------------------------------------------------------------------------------------
+2055                         ;	Write on the terminal, the content of the buffer (4-bytes) pointed by X
+2056                         ;	Print double number (including leading zeros)  pointed to by X.
+2057                         ;	Number at that location is destroyed by the process 
+2058                         ;   Works ONLY WITH X POINTING RAM ZONE !!
+2059                         
+2060 caad 34 76              WriteDecimalBytes:	pshs	a,b,x,y,u
+2061                         							
+2062 caaf 8d 62              					bsr 	bin2bcd             ;	Convert to bcd
+2063                         
+2064 cab1 8e 00 1c                   			ldx 	#bcdbuf             ;	Traverse 5-byte buffer.
+2065 cab4 c6 05              					ldb		#5
+2066 cab6 d7 14              					stb		save1_reg8bits
+2067 cab8 0f 16              					clr		save3_reg8bits		;	count of digit printed
+2068                         				
+2069 caba c6 30              					ldb		#'0'				;	set '0' to say previous BCD was '0'
+2070 cabc a6 80              pdloop:				lda 	,x+
+2071 cabe 34 02                                  pshs    a
+2072                         
+2073 cac0 44                 					lsra
+2074 cac1 44                 					lsra
+2075 cac2 44                 					lsra
+2076 cac3 44                 					lsra                        ;	Extract higher digit from bcd byte.
+2077                         
+2078 cac4 8b 30              					adda 	#'0'				
+2079 cac6 81 30              					cmpa	#'0'
+2080 cac8 27 09              					beq		_WriteDecimalByte1	;	A contents the '0' to display
+2081                         					
+2082 caca 17 00 74           					lbsr	PutChar				;	A contents a character > '0'
+2083 cacd 0c 16              					inc		save3_reg8bits
+2084 cacf 1f 89              					tfr		a,b					;	Memorize the new previous is not '0'
+2085 cad1 20 09              					bra		_WriteDecimalByte2
+2086                         					
+2087 cad3 c1 30              _WriteDecimalByte1:	cmpb	#'0'				;	If B contents '0', previous char was '0' too. Not display A
+2088 cad5 27 05              					beq		_WriteDecimalByte2				
+2089 cad7 17 00 67           					lbsr     PutChar			;	Display the '0' in A, because previous char was not '0'
+2090 cada 0c 16              					inc		save3_reg8bits
+2091                         						
+2092 cadc 35 02              _WriteDecimalByte2: puls    a
+2093                         
+2094 cade 84 0f              					anda 	#$0F				;	Extract lower digit.
+2095 cae0 8b 30              					adda 	#'0'	
+2096 cae2 81 30                                  cmpa    #'0'
+2097 cae4 27 09                                  beq     _WriteDecimalByte3
+2098                         					
+2099 cae6 17 00 58           					lbsr 	PutChar
+2100 cae9 1f 89              					tfr		a,b					;	FIX 
+2101 caeb 0c 16              					inc		save3_reg8bits
+2102                         					
+2103 caed 20 09                                  bra     _WriteDecimalByte4
+2104                         
+2105 caef c1 30              _WriteDecimalByte3: cmpb	#'0'				;	If B contents '0', previous char was '0' too. Not display A
+2106 caf1 27 05              					beq		_WriteDecimalByte4				
+2107 caf3 17 00 4b           					lbsr     PutChar			;	Display the '0' in A, because previous char was not '0'
+2108 caf6 0c 16              					inc		save3_reg8bits
+2109                         
+2110 caf8 0a 14              _WriteDecimalByte4:	dec	 	save1_reg8bits				
+2111 cafa 26 c0              					bne 	pdloop
+2112                         															
+2113                         													
+2114                         					;clra	
+2115                         					;sta		0,x
+2116                         					;sta		1,x
+2117                         					;sta		2,x
+2118                         					;sta		3,x
+2119                         							
+2120 cafc 96 16              					lda		save3_reg8bits		;	how many digit printed
+2121 cafe 81 00              					cmpa	#0					;	Zero ?
+2122 cb00 26 05              					bne		_WriteDecimalByte7	;	no, >= 1
+2123                         					
+2124 cb02 86 30              					lda		#'0'
+2125 cb04 17 00 3a           					lbsr     PutChar			;	Print at least one Zero 
+2126                         						
+2127 cb07 86 04              _WriteDecimalByte7:	lda 	#4	
+2128 cb09 30 1c                                  leax    -4,x
+2129                                             
+2130 cb0b 6f 80              _WriteDecimalByte8:	clr 	,x+					;	Clear the 4-byte buffer.
+2131 cb0d 4a                 					deca
+2132 cb0e 26 fb              					bne 	_WriteDecimalByte8
+2133                         										
+2134 cb10 35 76              					puls	a,b,x,y,u
+2135                         										
+2136 cb12 39                 					rts
+2137                         					
+2138                         ;	----------------------------------------------------------------------------------------------------
+2139                         ;	Convert 4-byte number pointed to by X to 5-byte (10 digit) bcd.
+2140                         
+2141 cb13 ce 00 1c           bin2bcd:			ldu 	#bcdbuf
+2142                         
+2143 cb16 c6 05              					ldb 	#5				
+2144 cb18 6f c0              bbclr:				clr 	,u+				;Clear the 5-byte bcd buffer.
+2145 cb1a 5a                 					decb
+2146 cb1b 26 fb              					bne 	bbclr
+2147                         					
+2148 cb1d c6 04              					ldb 	#4				;traverse 4 bytes of bin number 
+2149 cb1f d7 14              					stb 	save1_reg8bits
+2150                         					
+2151 cb21 c6 08              bbloop:				ldb 	#8				;and 8 bits of each byte. (msb to lsb)
+2152 cb23 d7 15              					stb 	save2_reg8bits
+2153 cb25 69 84              bbl1:				rol 	,x				;Extract next bit from binary number.
+2154                         
+2155 cb27 c6 05              					ldb 	#5
+2156 cb29 ce 00 21           					ldu 	#bcdbuf+5
+2157 cb2c a6 c2              bbl2:				lda 	,-u				;multiply bcd number by 2 and add extracted bit
+2158 cb2e a9 c4              					adca 	,u				;into it. 
+2159 cb30 19                 					daa
+2160 cb31 a7 c4              					sta 	,u
+2161                         					
+2162 cb33 5a                 					decb
+2163 cb34 26 f6              					bne 	bbl2
+2164                         					
+2165 cb36 0a 15              					dec 	save2_reg8bits
+2166 cb38 26 eb              					bne 	bbl1
+2167                         					
+2168 cb3a 30 01              					leax 	1,x
+2169 cb3c 0a 14              					dec 	save1_reg8bits
+2170 cb3e 26 e1              					bne 	bbloop
+2171                         					
+2172 cb40 39                 					rts
+2173                         	
+2174                         ;	----------------------------------------------------------------------------------------------------
+2175                         ; send to the UART the content of register A
+2176 cb41 34 02              PutChar				pshs	a
+2177 cb43 b6 bc 00           _PutChar1			lda		Uart
+2178 cb46 85 02              					bita	#$02
+2179 cb48 27 f9              					beq		_PutChar1
+2180 cb4a 35 02              					puls	a
+2181 cb4c b7 bc 01           					sta		UartTDR
+2182 cb4f 39                 					rts
+2183                         
+2184                         ;	----------------------------------------------------------------------------------------------------
+2185                         ; Wait and get from the Uart a new char in register A
+2186 cb50 b6 bc 00           GetCharUntil:		lda		Uart
+2187 cb53 85 01              					bita	#$01
+2188 cb55 27 f9              					beq		GetCharUntil
+2189                         					
+2190 cb57 b6 bc 01                               lda		UartRDR                 ;   read the char
+2191                                             
+2192 cb5a 81 61                                  cmpa    #'a'                    ;   is the char >= 'a' ?
+2193 cb5c 2c 02                                  bge     _GetCharUntil1          ;   yes
+2194 cb5e 20 08                                  bra     GetCharUntilEnd
+2195                                                 
+2196 cb60 81 7a              _GetCharUntil1:     cmpa    #'z'                    ;   is the char <= 'z'
+2197 cb62 2f 02                                  ble     _GetCharUntil2          ;   yes
+2198 cb64 20 02                                  bra     GetCharUntilEnd
+2199                                             
+2200 cb66 80 20              _GetCharUntil2:     suba    #32                     ;   usbstract 32 to have uppercase
+2201                                             
+2202 cb68 39                 GetCharUntilEnd:	rts
+2203                         
+2204                         ;	----------------------------------------------------------------------------------------------------
+2205                         ; Try to get from the Uart a new char in register A 
+2206                         ;	CCR.Z = 1 if new char
+2207                         
+2208 cb69 b6 bc 00           GetChar:			lda		Uart				
+2209 cb6c 85 01              					bita	#$01
+2210 cb6e 27 06              					beq		GetCharFailed
+2211                         										
+2212 cb70 b6 bc 01           					lda		Uart+1
+2213 cb73 1a 04              					orcc	#$04					;	set bit Z	
+2214 cb75 39                 					rts
+2215                         					
+2216 cb76 1c fb              GetCharFailed:		andcc	#$FB					;	clear bit Z	
+2217 cb78 39                 					rts
+2218                         
+2219                         ;	----------------------------------------------------------------------------------------------------
+2220                         ;;; read hex digits from the string in X into a 16-bit integer
+2221                         ;;; stops after the first invalid character
+2222                         ;;; arguments:	string pointer in X
+2223                         ;;; returns:	value in D
+2224                         ;;; destroys:	X advanced
+2225 cb79 cc 00 00           ReadHexFromString:	ldd		#$0000
+2226 cb7c 34 06              					pshs	d			;	temporary result is on stack
+2227 cb7e e6 80              readhexdigit:		ldb		,x+			;	get a character
+2228 cb80 c1 30              					cmpb	#'0'		;	is it a decimal digit?
+2229 cb82 25 34              					blo		nothex
+2230 cb84 c1 39              					cmpb	#'9'
+2231 cb86 22 04              					bhi		testaf
+2232 cb88 c0 30              					subb	#'0'		;	it's a decimal digit
+2233 cb8a 20 16              					bra		addhexdigit	;	we're good
+2234 cb8c c1 41              testaf:				cmpb	#'A'		;	is it between A and F?
+2235 cb8e 25 28              					blo		nothex
+2236 cb90 c1 46              					cmpb	#'F'
+2237 cb92 22 04              					bhi		testaflower
+2238 cb94 c0 37              					subb	#55
+2239 cb96 20 0a              					bra		addhexdigit
+2240 cb98 c1 61              testaflower:		cmpb	#'a'
+2241 cb9a 25 1c              					blo		nothex
+2242 cb9c c1 66              					cmpb	#'f'
+2243 cb9e 22 18              					bhi		nothex
+2244 cba0 c0 57              					subb	#87
+2245 cba2 68 61              addhexdigit:		lsl		1,s		;	multiply temporary by 16
+2246 cba4 69 e4              					rol		,s
+2247 cba6 68 61              					lsl		1,s
+2248 cba8 69 e4              					rol		,s
+2249 cbaa 68 61              					lsl		1,s
+2250 cbac 69 e4              					rol		,s
+2251 cbae 68 61              					lsl		1,s
+2252 cbb0 69 e4              					rol		,s
+2253 cbb2 ea 61              					orb		1,s			;	or digit into lower nibble
+2254 cbb4 e7 61              					stb		1,s
+2255 cbb6 20 c6              					bra		readhexdigit
+2256 cbb8 30 1f              nothex:				leax	-1,x		;	back up x
+2257 cbba 35 06              					puls	d			;	pop result into D
+2258 cbbc 1c fd              					andcc	#$FD		;	clear V
+2259 cbbe 39                 					rts
+2260                         
+2261                         ;	----------------------------------------------------------------------------------------------------
+2262                         ;	Memory test
+2263                         
+2264                         MemTest:
+2265 cbbf 34 16                                  pshs    a,b,x
+2266                         
+2267 cbc1 9e 02                                  ldx     RamTop
+2268                         
+2269                                             ; Calculate interval = RamSize / 16
+2270                                             ;
+2271                                             ; Four right shifts on D
+2272                                             ;
+2273 cbc3 dc 00                                  ldd     RamSize
+2274 cbc5 44                                     lsra
+2275 cbc6 56                                     rorb
+2276 cbc7 44                                     lsra
+2277 cbc8 56                                     rorb
+2278 cbc9 44                                     lsra
+2279 cbca 56                                     rorb
+2280 cbcb 44                                     lsra
+2281 cbcc 56                                     rorb
+2282                         
+2283 cbcd dd 3a                                  std     MemTestStep
+2284                         
+2285                                             ; First progress threshold
+2286                                             ;
+2287 cbcf dc 02                                  ldd     RamTop
+2288 cbd1 93 3a                                  subd    MemTestStep
+2289 cbd3 dd 38                                  std     MemTestNext
+2290                         
+2291 cbd5 0f 3c                                  clr     MemTestCells
+2292 cbd7 0f 3d                                  clr     MemTestStepIndex
+2293                         
+2294                         MMloop1:
+2295 cbd9 8c 00 00                               cmpx    #$0000
+2296 cbdc 27 1c                                  beq     MMSuccess
+2297                         
+2298 cbde a6 84                                  lda     0,x
+2299 cbe0 43                                     coma
+2300 cbe1 a7 84                                  sta     0,x
+2301                         
+2302 cbe3 a1 84                                  cmpa    0,x
+2303 cbe5 26 2f                                  bne     MMError
+2304                         
+2305 cbe7 63 84                                  com     0,x
+2306                         
+2307 cbe9 30 1f                                  leax    -1,x
+2308                         
+2309                                             ; Check progress threshold
+2310 cbeb 9c 38                                  cmpx    MemTestNext
+2311 cbed 26 ea                                  bne     MMloop1
+2312                         
+2313 cbef 17 00 5c                               lbsr    MemTestProgress
+2314                         
+2315                                             ; Prepare next threshold
+2316 cbf2 dc 38                                  ldd     MemTestNext
+2317 cbf4 93 3a                                  subd    MemTestStep
+2318 cbf6 dd 38                                  std     MemTestNext
+2319                         
+2320 cbf8 20 df                                  bra     MMloop1
+2321                         
+2322                         
+2323                         ; Memory test successful
+2324                         MMSuccess:
+2325 cbfa 0d 31                                  tst     VT100Mode
+2326 cbfc 27 0f                                  beq     _MMSuccessClassic
+2327                         
+2328 cbfe 17 00 2e                               lbsr    MemTestCompleteBar
+2329                         
+2330 cc01 86 0c                                  lda     #12
+2331 cc03 c6 1e                                  ldb     #30
+2332 cc05 8e d1 44                               ldx     #STRVT100MemTestPassed
+2333 cc08 17 fc d9                               lbsr    VT100_WriteAt
+2334                         
+2335 cc0b 20 06                                  bra     _MMSuccessEnd
+2336                         
+2337                         _MMSuccessClassic:
+2338 cc0d 8e cf 90                               ldx     #STRNewLine
+2339 cc10 17 fd a4                               lbsr    WriteString
+2340                         
+2341                         _MMSuccessEnd:
+2342 cc13 35 16                                  puls    a,b,x
+2343 cc15 39                                     rts
+2344                         
+2345                         
+2346                         ; Memory test failed
+2347                         
+2348                         MMError:
+2349 cc16 0d 31                                  tst     VT100Mode
+2350 cc18 27 0c                                  beq     _MMErrorClassic
+2351                         
+2352 cc1a 86 0c                                  lda     #12
+2353 cc1c c6 1e                                  ldb     #30
+2354 cc1e 8e d1 57                               ldx     #STRVT100MemTestFailed
+2355 cc21 17 fc c0                               lbsr    VT100_WriteAt
+2356                         
+2357 cc24 20 06                                  bra     _MMErrorEnd
+2358                         
+2359                         _MMErrorClassic:
+2360 cc26 8e d1 8d                               ldx     #STRFailed
+2361 cc29 17 fd 8b                               lbsr    WriteString
+2362                         
+2363                         _MMErrorEnd:
+2364 cc2c 35 16                                  puls    a,b,x
+2365 cc2e 39                                     rts
+2366                         
+2367                         ; Complete memory test progress bar
+2368                         ;
+2369                         MemTestCompleteBar:
+2370 cc2f 34 77                                  pshs    d,x,y,u,cc
+2371                         
+2372                                             ; Position cursor after last displayed cell
+2373                         
+2374 cc31 96 3c                                  lda     MemTestCells
+2375 cc33 8b 15                                  adda    #21
+2376 cc35 1f 89                                  tfr     a,b
+2377                         
+2378 cc37 86 08                                  lda     #8
+2379 cc39 17 fd 33                               lbsr    VT100_CursorPosition
+2380                         
+2381                         _MemTestCompleteLoop:
+2382 cc3c 96 3c                                  lda     MemTestCells
+2383 cc3e 81 28                                  cmpa    #40
+2384 cc40 24 09                                  bhs     _MemTestCompleteEnd
+2385                         
+2386 cc42 86 23                                  lda     #'#'
+2387 cc44 17 fe fa                               lbsr    PutChar
+2388                         
+2389 cc47 0c 3c                                  inc     MemTestCells
+2390 cc49 20 f1                                  bra     _MemTestCompleteLoop
+2391                         
+2392                         _MemTestCompleteEnd:
+2393 cc4b 35 77                                  puls    d,x,y,u,cc
+2394 cc4d 39                                     rts
+2395                         
+2396                         ; --------------------------------------------------------------------
+2397                         ; Update memory test progress bar
+2398                         ;
+2399                         MemTestProgress:
+2400 cc4e 34 77                                  pshs    d,x,y,u,cc
+2401                         
+2402 cc50 0d 31                                  tst     VT100Mode
+2403 cc52 27 0d                                  beq     _MemTestProgressClassic
+2404                         
+2405                                             ; Mode VT100 : positionnement dans la barre
+2406 cc54 96 3c                                  lda     MemTestCells
+2407 cc56 8b 15                                  adda    #21
+2408 cc58 1f 89                                  tfr     a,b
+2409 cc5a 86 08                                  lda     #8
+2410 cc5c 17 fd 10                               lbsr    VT100_CursorPosition
+2411 cc5f 20 00                                  bra     _MemTestProgressOutput
+2412                         
+2413                         _MemTestProgressClassic:
+2414                                             ; Mode classique : affichage séquentiel à gauche
+2415                         
+2416                         _MemTestProgressOutput:
+2417                                             ; Nombre de caractères à afficher
+2418 cc61 96 3d                                  lda     MemTestStepIndex
+2419 cc63 85 01                                  bita    #1
+2420 cc65 26 04                                  bne     _MemTestProgress2
+2421 cc67 86 03                                  lda     #3
+2422 cc69 20 02                                  bra     _MemTestProgressCount
+2423                         
+2424                         _MemTestProgress2:
+2425 cc6b 86 02                                  lda     #2
+2426                         
+2427                         _MemTestProgressCount:
+2428 cc6d 97 3e                                  sta     MemTestCharCount
+2429                         
+2430                         _MemTestProgressLoop:
+2431 cc6f 86 23                                  lda     #'#'
+2432 cc71 17 fe cd                               lbsr    PutChar
+2433 cc74 0c 3c                                  inc     MemTestCells
+2434 cc76 0a 3e                                  dec     MemTestCharCount
+2435 cc78 26 f5                                  bne     _MemTestProgressLoop
+2436                         
+2437 cc7a 0c 3d                                  inc     MemTestStepIndex
+2438 cc7c 35 77                                  puls    d,x,y,u,cc
+2439 cc7e 39                                     rts
+2440                         
+2441                         ;	----------------------------------------------------------------------------------------------------
+2442                         ;	
+2443 cc7f 17 fe ce           GetHexDigit:		lbsr	GetCharUntil					
+2444 cc82 81 41              					cmpa	#'A'
+2445                         
+2446 cc84 2d 04              					blt		_GetHexDigit1
+2447                                             
+2448 cc86 80 37              					suba	#55
+2449 cc88 20 02              					bra		_GetHexDigitEnd
+2450                         					
+2451 cc8a 80 30              _GetHexDigit1:		suba	#48
+2452                         					
+2453                         										
+2454 cc8c 84 0f              _GetHexDigitEnd:	anda	#$0F
+2455 cc8e 39                 					rts
+2456                         					
+2457                         ;	----------------------------------------------------------------------------------------------------
+2458                         ;	Load code from text hex. file on serial port
+2459                         ;	Y = start address
+2460 cc8f 8d ee              LoadCodeSerial:		bsr		GetHexDigit							;	first byte MSB for length 
+2461 cc91 48                 					lsla
+2462 cc92 48                 					lsla
+2463 cc93 48                 					lsla
+2464 cc94 48                 					lsla
+2465 cc95 97 14              					sta		save1_reg8bits						;	save 
+2466                         					
+2467 cc97 8d e6              					bsr		GetHexDigit							;	first byte LSB for length
+2468 cc99 9a 14              					ora		save1_reg8bits
+2469 cc9b 97 14              					sta		save1_reg8bits						;	save 
+2470                         					
+2471 cc9d 17 fd ac                               lbsr    WriteHexByte
+2472                         
+2473 cca0 8d dd              					bsr		GetHexDigit							;	second byte MSB for length 
+2474 cca2 48                 					lsla
+2475 cca3 48                 					lsla
+2476 cca4 48                 					lsla
+2477 cca5 48                 					lsla
+2478 cca6 97 15              					sta		save2_reg8bits						;	save 
+2479                         					
+2480                                             
+2481 cca8 8d d5              					bsr		GetHexDigit							;	second byte LSB for length
+2482 ccaa 9a 15              					ora		save2_reg8bits
+2483                         					
+2484 ccac 17 fd 9d                               lbsr    WriteHexByte
+2485                                             
+2486 ccaf 1f 89              					tfr		a,b
+2487 ccb1 96 14              					lda		save1_reg8bits						;	read back the MSB
+2488                         					
+2489 ccb3 1f 01              					tfr		d,x									;	X contents now the length
+2490                         					
+2491 ccb5 8c 00 00           _LoadCodeSerial1:	cmpx	#$0000
+2492 ccb8 27 15              					beq		_LoadCodeSerial2
+2493                         					
+2494 ccba 8d c3              					bsr		GetHexDigit							;	first byte MSB for byte data 
+2495 ccbc 48                 					lsla
+2496 ccbd 48                 					lsla
+2497 ccbe 48                 					lsla
+2498 ccbf 48                 					lsla
+2499 ccc0 97 14              					sta		save1_reg8bits						;	save 
+2500                         					
+2501 ccc2 8d bb              					bsr		GetHexDigit							;	first byte LSB for byte data 
+2502 ccc4 9a 14              					ora		save1_reg8bits						;	Now A content the complete byte
+2503                         					
+2504 ccc6 17 fd 83                               lbsr    WriteHexByte
+2505                         
+2506 ccc9 a7 a0              					sta		0,y+								;	store the byte to the location
+2507                         					
+2508 cccb 30 1f              					leax	-1,x								;	count to upload - 1
+2509 cccd 20 e6              					bra		_LoadCodeSerial1
+2510                         					
+2511 cccf 8e cf 90           _LoadCodeSerial2:	ldx		#STRNewLine
+2512 ccd2 17 fc e2           					lbsr	WriteString
+2513                                             
+2514 ccd5 39                 					rts
+2515                         
+2516                         ;	----------------------------------------------------------------------------------------------------
+2517                         ;	SWI Software Interrupt: Display registers on Console
+2518                         
+2519 ccd6 8e d1 b1           Vector_swi:			ldx		#system_sw1
+2520 ccd9 17 fc db           					lbsr	WriteString
+2521                         
+2522 ccdc 3b                 					rti
+2523                         
+2524                         ;	----------------------------------------------------------------------------------------------------
+2525                         ;	Interrupt handler
+2526                         Vector_irq:			
+2527 ccdd 8e d1 96           					ldx		#system_irq
+2528 cce0 17 fc d4           					lbsr	WriteString
+2529                         					
+2530 cce3 3b                 					rti
+2531                         ;	----------------------------------------------------------------------------------------------------
+2532                         ;	Interrupt handler
+2533                         Vector_firq:		
+2534 cce4 8e d1 a0           					ldx		#system_firq
+2535 cce7 17 fc cd           					lbsr	WriteString
+2536                         					
+2537 ccea 3b                 					rti
+2538                         ;	----------------------------------------------------------------------------------------------------
+2539                         ;	Interrupt handler
+2540                         Vector_nmi:
+2541 cceb 8e d1 a9           					ldx		#system_nmi
+2542 ccee 17 fc c6           					lbsr	WriteString
+2543                         					
+2544 ccf1 3b                 					rti
+2545                         ;	----------------------------------------------------------------------------------------------------
+2546                         ;	Interrupt handler
+2547                         Vector_swi2:		
+2548 ccf2 8e d1 b9           					ldx		#system_sw2
+2549 ccf5 17 fc bf           					lbsr	WriteString
+2550                         					
+2551 ccf8 3b                 					rti
+2552                         ;	----------------------------------------------------------------------------------------------------
+2553                         ;	Interrupt handler
+2554                         Vector_swi3:		
+2555 ccf9 8e d1 c1           					ldx		#system_sw3
+2556 ccfc 17 fc b8           					lbsr	WriteString
+2557                         					
+2558 ccff 3b                 					rti
+2559                         ;	----------------------------------------------------------------------------------------------------
+2560                         ;	Interrupt handler reserved for Motorola
+2561                         Vector_reserved:	
+2562 cd00 3b                 					rti
+2563                         
+2564                         ;	----------------------------------------------------------------------------------------------------
+2565                         ;   remember:
+2566                         ;   \015 = $0D  return
+2567                         ;   \012 = $0A  newline
+2568                         
+2569                         ; --------------------------------------------------------------------
+2570                         ; VT-100 Welcome screen
+2571                         
+2572                         STRVT100Title:
+2573 cd01 41 4c 49 58 2d 33  					fcc 	"ALIX-32 MONITOR"
+     32 20 4d 4f 4e 49
+     54 4f 52
+2574 cd10 00                 					fcc 	"\0"
+2575                         
+2576                         STRVT100Subtitle:
+2577 cd11 56 54 2d 31 30 30  					fcc 	"VT-100 TERMINAL"
+     20 54 45 52 4d 49
+     4e 41 4c
+2578 cd20 00                 					fcc 	"\0"
+2579                         
+2580                         STRVT100HelpInfo:
+2581 cd21 54 79 70 65 20 48                  	fcc 	"Type HELP for available commands\0"
+     45 4c 50 20 66 6f
+     72 20 61 76 61 69
+     6c 61 62 6c 65 20
+     63 6f 6d 6d 61 6e
+     64 73 00
+2582                         
+2583                         ;	----------------------------------------------------------------------------------------------------
+2584                         ; VT-100 HELP strings
+2585                         
+2586 cd42 41 4c 49 58 2d 33  STRVT100HelpHeader: fcc 	"ALIX-32 MONITOR - HELP\0"
+     32 20 4d 4f 4e 49
+     54 4f 52 20 2d 20
+     48 45 4c 50 00
+2587                         STRHelpSystem:	
+2588 cd59 53 59 53 54 45 4d  					fcc 	"SYSTEM                              "
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+2589 cd7d 00                 					fcc 	"\0"
+2590 cd7e 48 45 4c 50 20 20  STRHelpSystemCmd:	fcc 	"HELP      CLS       VER      MEMSIZE\0"
+     20 20 20 20 43 4c
+     53 20 20 20 20 20
+     20 20 56 45 52 20
+     20 20 20 20 20 4d
+     45 4d 53 49 5a 45
+     00
+2591                         
+2592                         STRHelpMemory:
+2593 cda3 4d 45 4d 4f 52 59  					fcc 	"MEMORY                              "
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+2594 cdc7 00                 					fcc 	"\0"
+2595 cdc8 50 45 45 4b 20 20  STRHelpMemoryCmd1:	fcc 	"PEEK      POKE      DUMP      COPY\0"
+     20 20 20 20 50 4f
+     4b 45 20 20 20 20
+     20 20 44 55 4d 50
+     20 20 20 20 20 20
+     43 4f 50 59 00
+2596 cdeb 4f 52 49 20 20 20  STRHelpMemoryCmd2:	fcc 	"ORI       ANDI      BSET      BCLR\0"
+     20 20 20 20 41 4e
+     44 49 20 20 20 20
+     20 20 42 53 45 54
+     20 20 20 20 20 20
+     42 43 4c 52 00
+2597                         
+2598                         STRHelpPrograms:	
+2599 ce0e 50 52 4f 47 52 41  					fcc 	"PROGRAMS                            "
+     4d 53 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+2600 ce32 00                 					fcc 	"\0"
+2601 ce33 4c 49 53 54 20 20  STRHelpProgramsCmd:	fcc 	"LIST      RUN       LOAD\0"
+     20 20 20 20 52 55
+     4e 20 20 20 20 20
+     20 20 4c 4f 41 44
+     00
+2602                         STRHelpHardware:	
+2603 ce4c 48 41 52 44 57 41  					fcc 	"HARDWARE                            "
+     52 45 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+2604 ce70 00                 					fcc 	"\0"
+2605 ce71 53 45 54 50 49 41  STRHelpHardwareCmd1:fcc 	"SETPIA    RDPIA     WRPIA\0"
+     20 20 20 20 52 44
+     50 49 41 20 20 20
+     20 20 57 52 50 49
+     41 00
+2606 ce8b 53 57 31 20 20 20  STRHelpHardwareCmd2:fcc 	"SW1       SW2       SW3      MEMTEST\0"
+     20 20 20 20 53 57
+     32 20 20 20 20 20
+     20 20 53 57 33 20
+     20 20 20 20 20 4d
+     45 4d 54 45 53 54
+     00
+2607                         STRHelpTerminal:	
+2608 ceb0 54 45 52 4d 49 4e  					fcc 	"TERMINAL                            "
+     41 4c 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+2609 ced4 00                 					fcc 	"\0"
+2610                         
+2611 ced5 56 54 31 30 30 20  STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
+     4f 4e 20 20 20 20
+     20 20 20 20 20 20
+     20 20 56 54 31 30
+     30 20 4f 46 46 00
+2612                         ;	----------------------------------------------------------------------------------------------------
+2613                         STRVT100BlankLine:
+2614 cef3 20 20 20 20 20 20                      fcc 	"                                                                                "
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20 20 20
+     20 20 20 20
+2615 cf43 00                                     fcb 	0
+2616                         ;	----------------------------------------------------------------------------------------------------
+2617                         
+2618 cf44 41 6c 69 78 33 32  STRSystemStart		fcc		"Alix32 Monitor - Favard L. 2012-2026\015\012"
+     20 4d 6f 6e 69 74
+     6f 72 20 2d 20 46
+     61 76 61 72 64 20
+     4c 2e 20 32 30 31
+     32 2d 32 30 32 36
+     0d 0a
+2619 cf6a 54 79 70 65 20 48  					fcc		"Type HELP\015\012"
+     45 4c 50 0d 0a
+2620 cf75 00                 					fcc 	"\0"
+2621                         STRRamDetected:	
+2622 cf76 52 41 4d 20 64 65                  	fcc 	"RAM detected: \0"
+     74 65 63 74 65 64
+     3a 20 00
+2623                         
+2624                         ;	----------------------------------------------------------------------------------------------------
+2625 cf85 43 4c 49 3e 00     STRPromptCLI		fcc		"CLI>\0"
+2626 cf8a 41 4c 49 58 3e 00  STRPromptVT100   	fcc 	"ALIX>\0"
+2627                         ;	----------------------------------------------------------------------------------------------------
+2628                         
+2629 cf90 0d 0a 00           STRNewLine			fcc		"\015\012\0"
+2630 cf93 45 6e 64 20 6f 66  STRMemCalculated	fcc		"End of memory: $\0"
+     20 6d 65 6d 6f 72
+     79 3a 20 24 00
+2631 cfa4 41 76 61 69 6c 61  STRMemSize1			fcc 	"Available: \0"
+     62 6c 65 3a 20 00
+2632 cfb0 20 62 79 74 65 73  STRMemSize2			fcc 	" bytes\015\012\0"
+     0d 0a 00
+2633 cfb9 56 65 72 73 69 6f  STRVersion			fcc		"Version: \0"
+     6e 3a 20 00
+2634 cfc3 44 69 61 67 43 61  STRDiagCartOk		fcc		"DiagCardridge inserted\015\012\0"
+     72 64 72 69 64 67
+     65 20 69 6e 73 65
+     72 74 65 64 0d 0a
+     00
+2635 cfdc 41 75 74 6f 43 61  STRAutCartOk		fcc		"AutoCardridge inserted\015\012\0"
+     72 64 72 69 64 67
+     65 20 69 6e 73 65
+     72 74 65 64 0d 0a
+     00
+2636 cff5 41 70 70 43 61 72  STRAppCartOk		fcc		"AppCardridge inserted\015\012\0"
+     64 72 69 64 67 65
+     20 69 6e 73 65 72
+     74 65 64 0d 0a 00
+2637 d00d 54 65 73 74 20 72  STRMemTest			fcc 	"Test running...\015\012\0"
+     75 6e 6e 69 6e 67
+     2e 2e 2e 0d 0a 00
+2638 d01f 4c 69 73 74 20 6f  STRList				fcc		"List of applications:\015\012\0"
+     66 20 61 70 70 6c
+     69 63 61 74 69 6f
+     6e 73 3a 0d 0a 00
+2639 d037 4e 6f 20 61 70 70  STRListFailed		fcc		"No application cardridge\015\012\0"
+     6c 69 63 61 74 69
+     6f 6e 20 63 61 72
+     64 72 69 64 67 65
+     0d 0a 00
+2640 d052 43 6f 75 6e 74 3a  STRCountApp			fcc		"Count: \0"
+     20 00
+2641 d05a 4c 6f 61 64 69 6e  STRLoading			fcc		"Loading: at $\0"
+     67 3a 20 61 74 20
+     24 00
+2642 d068 4f 4e 00           STRVT100On          fcc 	"ON\0"
+2643 d06b 4f 46 46 00        STRVT100Off         fcc 	"OFF\0"
+2644                         ;	----------------------------------------------------------------------------------------------------
+2645                         ; 	VT-100 DUMP screen
+2646                         
+2647                         STRVT100DumpTitle:
+2648 d06f 41 4c 49 58 2d 33                      fcc 	"ALIX-32 MONITOR - DUMP\0"
+     32 20 4d 4f 4e 49
+     54 4f 52 20 2d 20
+     44 55 4d 50 00
+2649                         STRDumpContinuePrompt:
+2650 d086 53 50 41 43 45 3a                      fcc 	"SPACE: CONTINUE  Q: QUIT\0"
+     20 43 4f 4e 54 49
+     4e 55 45 20 20 51
+     3a 20 51 55 49 54
+     00
+2651                         STRDumpHeader:	
+2652 d09f 41 44 44 52 45 53                      fcc 	"ADDRESS   00 01 02 03 04 05 06 07 "
+     53 20 20 20 30 30
+     20 30 31 20 30 32
+     20 30 33 20 30 34
+     20 30 35 20 30 36
+     20 30 37 20
+2653 d0c1 30 38 20 30 39 20                      fcc 	"08 09 0A 0B 0C 0D 0E 0F  ASCII"
+     30 41 20 30 42 20
+     30 43 20 30 44 20
+     30 45 20 30 46 20
+     20 41 53 43 49 49
+2654 d0df 00                                     fcb 	0
+2655                         
+2656                         ; --------------------------------------------------------------------
+2657                         ; VT100 MEMORY TEST screen
+2658                         STRVT100MemTestTitle:
+2659 d0e0 41 4c 49 58 2d 33                      fcc 	"ALIX-32 MONITOR - MEMORY TEST\0"
+     32 20 4d 4f 4e 49
+     54 4f 52 20 2d 20
+     4d 45 4d 4f 52 59
+     20 54 45 53 54 00
+2660                         
+2661                         STRVT100MemTestLabel:
+2662 d0fe 4d 65 6d 6f 72 79                      fcc 	"Memory test in progress...\0"
+     20 74 65 73 74 20
+     69 6e 20 70 72 6f
+     67 72 65 73 73 2e
+     2e 2e 00
+2663                         
+2664                         STRVT100MemTestBar:
+2665 d119 5b 2e 2e 2e 2e 2e                      fcc 	"[........................................]\0"
+     2e 2e 2e 2e 2e 2e
+     2e 2e 2e 2e 2e 2e
+     2e 2e 2e 2e 2e 2e
+     2e 2e 2e 2e 2e 2e
+     2e 2e 2e 2e 2e 2e
+     2e 2e 2e 2e 2e 5d
+     00
+2666                         
+2667                         STRVT100MemTestPassed:
+2668 d144 4d 45 4d 4f 52 59                      fcc 	"MEMORY TEST PASSED\0"
+     20 54 45 53 54 20
+     50 41 53 53 45 44
+     00
+2669                         
+2670                         STRVT100MemTestFailed:
+2671 d157 4d 45 4d 4f 52 59                      fcc 	"MEMORY TEST FAILED\0"
+     20 54 45 53 54 20
+     46 41 49 4c 45 44
+     00
+2672                         ;	----------------------------------------------------------------------------------------------------
+2673 d16a 53 6f 72 72 79 20  STRSorry            fcc		"Sorry ?\015\012\0"
+     3f 0d 0a 00
+2674 d174 45 72 72 6f 72 0d  STRSyntErr       	fcc		"Error\015\012\0"
+     0a 00
+2675 d17c 48 6f 77 20 3f 0d  STRHow				fcc		"How ?\015\012\0"
+     0a 00
+2676 d184 57 68 61 74 20 3f  STRWhat				fcc		"What ?\015\012\0"
+     0d 0a 00
+2677 d18d 46 61 69 6c 65 64  STRFailed			fcc		"Failed\015\012\0"
+     0d 0a 00
+2678                         ;	----------------------------------------------------------------------------------------------------
+2679 d196 49 52 51 20 21 30  system_irq			fcc		"IRQ !015\012\0"
+     31 35 0a 00
+2680 d1a0 46 49 52 51 20 21  system_firq			fcc		"FIRQ !\015\012\0"
+     0d 0a 00
+2681 d1a9 4e 4d 49 20 21 0d  system_nmi			fcc		"NMI !\015\012\0"
+     0a 00
+2682 d1b1 53 57 31 20 21 0d  system_sw1			fcc		"SW1 !\015\012\0"
+     0a 00
+2683 d1b9 53 57 32 20 21 0d  system_sw2			fcc		"SW2 !\015\012\0"
+     0a 00
+2684 d1c1 53 57 33 20 21 0d  system_sw3			fcc		"SW3 !\015\012\0"
+     0a 00
+2685                         ;	----------------------------------------------------------------------------------------------------
+2686                         ;	Classic terminal mode HELP
+2687 d1c9 48 45 4c 50 2f 3f  STRHelp				fcc 	"HELP/? : Commands list\015\012"
+     20 3a 20 43 6f 6d
+     6d 61 6e 64 73 20
+     6c 69 73 74 0d 0a
+2688 d1e1 43 4c 53 20 20 20                      fcc 	"CLS    : CLear Screen\015\012"
+     20 3a 20 43 4c 65
+     61 72 20 53 63 72
+     65 65 6e 0d 0a
+2689 d1f8 56 45 52 20 20 20  					fcc		"VER    : VERsion\015\012"
+     20 3a 20 56 45 52
+     73 69 6f 6e 0d 0a
+2690 d20a 4d 45 4d 53 49 5a  					fcc		"MEMSIZE: Memory size\015\012"
+     45 3a 20 4d 65 6d
+     6f 72 79 20 73 69
+     7a 65 0d 0a
+2691 d220 4c 49 53 54 20 20  					fcc		"LIST   : LIST contents of App Cartridge\015\012"
+     20 3a 20 4c 49 53
+     54 20 63 6f 6e 74
+     65 6e 74 73 20 6f
+     66 20 41 70 70 20
+     43 61 72 74 72 69
+     64 67 65 0d 0a
+2692 d249 52 55 4e 20 20 20  					fcc 	"RUN    : RUN <AE> Run a program\015\012"
+     20 3a 20 52 55 4e
+     20 3c 41 45 3e 20
+     52 75 6e 20 61 20
+     70 72 6f 67 72 61
+     6d 0d 0a
+2693 d26a 4c 4f 41 44 20 20  					fcc 	"LOAD   : LOAD <AE> Load a program\015\012"
+     20 3a 20 4c 4f 41
+     44 20 3c 41 45 3e
+     20 4c 6f 61 64 20
+     61 20 70 72 6f 67
+     72 61 6d 0d 0a
+2694 d28d 50 45 45 4b 20 20  					fcc		"PEEK   : READ <AE>\015\012"
+     20 3a 20 52 45 41
+     44 20 3c 41 45 3e
+     0d 0a
+2695 d2a1 50 4f 4b 45 20 20  					fcc		"POKE   : WRITE <byte>,<AE>\015\012"
+     20 3a 20 57 52 49
+     54 45 20 3c 62 79
+     74 65 3e 2c 3c 41
+     45 3e 0d 0a
+2696 d2bd 44 55 4d 50 20 20  					fcc		"DUMP   : DUMP <byte>,<AE>\015\012"
+     20 3a 20 44 55 4d
+     50 20 3c 62 79 74
+     65 3e 2c 3c 41 45
+     3e 0d 0a
+2697 d2d8 43 4f 50 59 20 20  					fcc		"COPY   : COPY <byte>,<SAE>,<DAE>\015\012"
+     20 3a 20 43 4f 50
+     59 20 3c 62 79 74
+     65 3e 2c 3c 53 41
+     45 3e 2c 3c 44 41
+     45 3e 0d 0a
+2698 d2fa 4f 52 49 20 20 20  					fcc		"ORI    : ORI <mask>,<AE>\015\012"
+     20 3a 20 4f 52 49
+     20 3c 6d 61 73 6b
+     3e 2c 3c 41 45 3e
+     0d 0a
+2699 d314 41 4e 44 49 20 20  					fcc		"ANDI   : ANDI <mask>,<AE>\015\012"
+     20 3a 20 41 4e 44
+     49 20 3c 6d 61 73
+     6b 3e 2c 3c 41 45
+     3e 0d 0a
+2700 d32f 42 53 45 54 20 20  					fcc		"BSET   : BSET [0-7],<AE>\015\012"
+     20 3a 20 42 53 45
+     54 20 5b 30 2d 37
+     5d 2c 3c 41 45 3e
+     0d 0a
+2701 d349 42 43 4c 52 20 20  					fcc		"BCLR   : BCLR [0-7],<AE>\015\012"
+     20 3a 20 42 43 4c
+     52 20 5b 30 2d 37
+     5d 2c 3c 41 45 3e
+     0d 0a
+2702 d363 53 45 54 50 49 41  					fcc		"SETPIA : PIA set A/B,[I/O]\015\012"
+     20 3a 20 50 49 41
+     20 73 65 74 20 41
+     2f 42 2c 5b 49 2f
+     4f 5d 0d 0a
+2703 d37f 52 44 50 49 41 20  					fcc		"RDPIA  : PIA Read A/B\015\012"
+     20 3a 20 50 49 41
+     20 52 65 61 64 20
+     41 2f 42 0d 0a
+2704 d396 57 52 50 49 41 20  					fcc		"WRPIA  : PIA Write <byte>,A/B\015\012"
+     20 3a 20 50 49 41
+     20 57 72 69 74 65
+     20 3c 62 79 74 65
+     3e 2c 41 2f 42 0d
+     0a
+2705 d3b5 53 57 31 2f 32 2f  					fcc		"SW1/2/3: SW interrupt\015\012"
+     33 3a 20 53 57 20
+     69 6e 74 65 72 72
+     75 70 74 0d 0a
+2706 d3cc 4d 45 4d 54 45 53  					fcc		"MEMTEST: MEMory TEST\015\012"
+     54 3a 20 4d 45 4d
+     6f 72 79 20 54 45
+     53 54 0d 0a
+2707 d3e2 56 54 31 30 30 20  					fcc		"VT100  : VT100 ON or OFF\015\012"
+     20 3a 20 56 54 31
+     30 30 20 4f 4e 20
+     6f 72 20 4f 46 46
+     0d 0a
+2708 d3fc 00                 					fcc 	"\0"
+2709                         
+2710                         ;	----------------------------------------------------------------------------------------------------
+2711 d3fd 3f 00              CMDHelp				fcc 	"?\0"
+2712 d3ff 48 45 4c 50 00     CMDHelp2			fcc 	"HELP\0"
+2713 d404 56 45 52 00        CMDVersion			fcc 	"VER\0"
+2714 d408 4d 45 4d 53 49 5a  CMDMemSize			fcc		"MEMSIZE\0"
+     45 00
+2715 d410 43 4c 53 00        CMDClear			fcc 	"CLS\0"
+2716 d414 4c 49 53 54 00     CMDList				fcc 	"LIST\0"
+2717 d419 52 55 4e 00        CMDRun				fcc 	"RUN\0"
+2718 d41d 50 45 45 4b 00     CMDRead				fcc 	"PEEK\0"
+2719 d422 50 4f 4b 45 00     CMDWrite			fcc 	"POKE\0"
+2720 d427 53 57 31 00        CMDSw1				fcc 	"SW1\0"
+2721 d42b 53 57 32 00        CMDSw2				fcc 	"SW2\0"
+2722 d42f 53 57 33 00        CMDSw3				fcc 	"SW3\0"
+2723 d433 4f 52 49 00        CMDOri				fcc 	"ORI\0"
+2724 d437 41 4e 44 49 00     CMDAndi				fcc 	"ANDI\0"
+2725 d43c 42 53 45 54 00     CMDBset				fcc 	"BSET\0"
+2726 d441 42 43 4c 52 00     CMDBclr				fcc 	"BCLR\0"
+2727 d446 44 55 4d 50 00     CMDDump				fcc 	"DUMP\0"
+2728 d44b 43 4f 50 59 00     CMDCopy				fcc 	"COPY\0"
+2729 d450 53 45 54 50 49 41  CMDPIADR			fcc		"SETPIA\0"
+     00
+2730 d457 52 44 50 49 41 00  CMDPIARD			fcc		"RDPIA\0"
+2731 d45d 57 52 50 49 41 00  CMDPIAWR			fcc		"WRPIA\0"
+2732 d463 4d 45 4d 54 45 53  CMDMemTest			fcc 	"MEMTEST\0"
+     54 00
+2733 d46b 4c 4f 41 44 00     CMDLoad				fcc 	"LOAD\0"
+2734 d470 56 54 31 30 30 00  CMDVT100            fcc 	"VT100\0"
+2735                         ;	----------------------------------------------------------------------------------------------------
+2736                         ;	Jmp table for CLI commands
+2737 d476 d3 fd              DispatchCommands	fdb 	CMDHelp
+2738 d478 c1 a2              					fdb		mnHelp
+2739 d47a d3 ff              					fdb 	CMDHelp2
+2740 d47c c1 a2              					fdb		mnHelp
+2741 d47e d4 04              					fdb 	CMDVersion
+2742 d480 c2 23              					fdb		mnVersion
+2743 d482 d4 08              					fdb		CMDMemSize
+2744 d484 c2 50              					fdb		mnMemSize
+2745 d486 d4 10              					fdb 	CMDClear
+2746 d488 c8 2d              					fdb		mnClear
+2747 d48a d4 14              					fdb		CMDList
+2748 d48c c2 6d              					fdb		mnList
+2749 d48e d4 19              					fdb		CMDRun
+2750 d490 c3 36              					fdb		mnRun
+2751 d492 d4 1d              					fdb 	CMDRead
+2752 d494 c3 65              					fdb		mnRead
+2753 d496 d4 22              					fdb 	CMDWrite
+2754 d498 c3 d4              					fdb		mnWrite
+2755 d49a d4 27              					fdb 	CMDSw1
+2756 d49c c6 5f              					fdb		mnSw1
+2757 d49e d4 2b              					fdb 	CMDSw2
+2758 d4a0 c6 63              					fdb		mnSw2
+2759 d4a2 d4 2f              					fdb 	CMDSw3
+2760 d4a4 c6 68              					fdb		mnSw3
+2761 d4a6 d4 33              					fdb 	CMDOri
+2762 d4a8 c6 12              					fdb		mnOri
+2763 d4aa d4 37              					fdb 	CMDAndi
+2764 d4ac c6 3a              					fdb		mnAndi
+2765 d4ae d4 3c              					fdb 	CMDBset
+2766 d4b0 c6 6d              					fdb		mnBset
+2767 d4b2 d4 41              					fdb 	CMDBclr
+2768 d4b4 c6 ae              					fdb		mnBclr
+2769 d4b6 d4 46              					fdb 	CMDDump
+2770 d4b8 c3 fa              					fdb		mnDump
+2771 d4ba d4 4b              					fdb 	CMDCopy
+2772 d4bc c5 c8              					fdb		mnCopy
+2773 d4be d4 50              					fdb		CMDPIADR
+2774 d4c0 c6 ef              					fdb		mnPiadr
+2775 d4c2 d4 57              					fdb		CMDPIARD
+2776 d4c4 c7 59              					fdb		mnPiard
+2777 d4c6 d4 5d              					fdb		CMDPIAWR
+2778 d4c8 c7 9b              					fdb		mnPiawr
+2779 d4ca d4 63              					fdb 	CMDMemTest
+2780 d4cc c7 d5              					fdb		mnMemTest
+2781 d4ce d4 6b              					fdb 	CMDLoad
+2782 d4d0 c3 43              					fdb		mnLoad
+2783 d4d2 d4 70              					fdb     CMDVT100
+2784 d4d4 c1 b5                                  fdb     mnVT100
+2785 d4d6 00 00              					fdb		$0000						;	end of table
+2786                                             
+2787                         ;	----------------------------------------------------------------------------------------------------
+2788                         ;	Monitor functions table exported
+2789 d4d8 cb 41              FunctionsTable		fdb		PutChar
+2790 d4da ca 82              					fdb		PutHexChar
+2791 d4dc cb 69              					fdb		GetChar
+2792 d4de cb 50              					fdb		GetCharUntil
+2793 d4e0 ca 4c              					fdb		WriteHexByte
+2794 d4e2 ca 5e              					fdb		WriteBinByte
+2795 d4e4 c9 b7              					fdb		WriteString
+2796 d4e6 c9 c5              					fdb		ReadString
+2797 d4e8 cb 79              					fdb		ReadHexFromString
+2798 d4ea 00 00              					fdb		$0000						;	end of table
+2799                                             
+2800                         ;	----------------------------------------------------------------------------------------------------
+2801                         ;   Jmp table to vectors stored in RAM, excepted RESET
+2802                         
+2803 d4ec 6e 9f 00 04        JmpSwi3:            jmp    [Swi3Vector]
+2804 d4f0 6e 9f 00 06        JmpSwi2:            jmp    [Swi2Vector]
+2805 d4f4 6e 9f 00 08        JmpFirq:            jmp    [FirqVector]
+2806 d4f8 6e 9f 00 0a        JmpIrq:             jmp    [IrqVector]
+2807 d4fc 6e 9f 00 0c        JmpSwi:             jmp    [SwiVector]
+2808 d500 6e 9f 00 0e        JmpNmi:             jmp    [NmiVector]
+2809                         
+2810                         ;	----------------------------------------------------------------------------------------------------
+2811                         ;	System vector specification
+2812                         					
+2813 d504                    					spaceto ROMVectors				; special LFD directive: fill from last PC = * to here 
+2814 fff0                    					org	ROMVectors
+2815                         Vectors:			
+2816 fff0 cd 00              					fdb		Vector_reserved		
+2817 fff2 d4 ec              					fdb		JmpSwi3
+2818 fff4 d4 f0              					fdb		JmpSwi2
+2819 fff6 d4 f8              					fdb		JmpIrq
+2820 fff8 d4 f8              					fdb		JmpIrq
+2821 fffa d4 fc              					fdb		JmpSwi
+2822 fffc d5 00              					fdb		JmpNmi
+2823 fffe c0 00              					fdb		RomStart            
+2824                         
+2825                         					end
+2826                         
+2827                         ;	----------------------------------------------------------------------------------------------------
+2828                         ; 
+2829                         ; Addresse..........Size..........Signal CS.........Peripheral
+2830                         ; 
+2831                         ; $0000 - $7FFF.....32 KB......../CSRAM.............RAM
+2832                         ; $8000 - $BBFF.....15 KB........Not decoded (*)
+2833                         ; $BC00 - $BC0F.....16 bytes...../CSUSB.............UART-1 USB
+2834                         ; $BC10 - $BC1F.....16 bytes...../CSC64.............UART-2 Optionnal
+2835                         ; $BC20 - $BC2F.....16 bytes...../CSPIA.............PIA
+2836                         ; $BC30 - $BC3F.....16 bytes...../CSPTM.............PTM
+2837                         ; $BC40 - $BEFF.....704 bytes....Not decoded
+2838                         ; $BF00 - $BF3F.....64 bytes...../CSFREE0...........Free 0
+2839                         ; $BF40 - $BF7F.....64 bytes...../CSFREE1...........Free 1
+2840                         ; $BF80 - $BFBF.....64 bytes...../CSFREE2...........Free 2
+2841                         ; $BFC0 - $BFFF.....64 bytes...../CSFREE3...........Free 3
+2842                         ; $C000 - $FFFF.....16 KB......../CSROM.............ROM
+2843                         ; 
+2844                         ; (*) Will be partially decoded with a second GAL and a monitor ready to use a part of this space for cardridge.
+2845                         ; 
+2846                         ; FFFF +----------------------+
+2847                         ;      |        ROM           |
+2848                         ; C000 |      /CSROM          |
+2849                         ;      +----------------------+
+2850                         ; BFFF +----------------------+
+2851                         ;      | FREE3  /CSFREE3      |
+2852                         ; BFC0 +----------------------+
+2853                         ;      | FREE2  /CSFREE2      |
+2854                         ; BF80 +----------------------+
+2855                         ;      | FREE1  /CSFREE1      |
+2856                         ; BF40 +----------------------+
+2857                         ;      | FREE0  /CSFREE0      |
+2858                         ; BF00 +----------------------+
+2859                         ; BEFF |                      |
+2860                         ;      |                      |
+2861                         ;      |   Free area          |
+2862                         ; BC40 |                      |
+2863                         ; BC3F +----------------------+
+2864                         ;      | PTM    /CSPTM        |  PTM 6840
+2865                         ; BC30 +----------------------+
+2866                         ;      | PIA    /CSPIA        |  PIA 6821
+2867                         ; BC20 +----------------------+
+2868                         ;      | C64    /CSC64        |  UART 6850 2 Optionnal.
+2869                         ; BC10 +----------------------+
+2870                         ;      | USB    /CSUSB        |  UART 6850 1
+2871                         ; BC00 +----------------------+
+2872                         ; BBFF |                      |
+2873                         ;      |   Not decoded        |
+2874                         ; 8000 |                      |
+2875                         ; 7FFF +----------------------+
+2876                         ;      |                      |
+2877                         ; 0000 | RAM      /CSRAM      |
+2878                         ;      +----------------------+
+2879                         ; 
+2880                         ; 
+2881                         ; ## Extend memory map with cardridge
+2882                         ; 
+2883                         ;      ...
+2884                         ;      |                      |
+2885                         ; BC10 +----------------------+
+2886                         ;      | USB    /CSUSB        |  UART 6850 1
+2887                         ; BC00 +----------------------+
+2888                         ; BBFF |                      |
+2889                         ; 9000 |   Not decoded        |
+2890                         ;      +----------------------+
+2891                         ; 8FFF |                      |
+2892                         ;      |     CARDRIDGE        |  CARD 4Kb added
+2893                         ; 8000 |                      |
+2894                         ; 7FFF +----------------------+
+2895                         ;      |                      |
+2896                         ; 0000 | RAM      /CSRAM      |
+2897                         ;      +----------------------+
+2898                         ; 
+2899                         ; 
