@@ -1,5 +1,5 @@
 ;
-;	Alix-Mon for Alix-32 6809 micro-computer
+;	Alix-Mon for the Alix-32 6809 microcomputer
 ;
 ;	Version:	2.0
 ;	Created:	2012 September 04	
@@ -7,56 +7,56 @@
 ;	Author:		Laurent Favard
 ;	Contact:	laurent68k@gmail.com
 ;
-;	Asemble me: ./i6809asm Alix32Mon.asm -bin -l -hxt
+;	Assemble with: ./i6809asm Alix32Mon.asm -bin -l -hxt
 ;
 ;	CCR:	7 6 5 4 3 2 1 0
 ;			E F H I N Z V C
 ;
-;	This source code is free and can be used wihtout restrictions.
+;	This source code is free to use without restrictions.
 ;
 ;	Change log:
 ;	----------------------------------------------------------------------------------------------------
-;	2026/11/24  -   Tiny Basic Removed
-;					First VT-52 Command added
+;	2026/11/24  -   Removed Tiny BASIC
+;					Added the first VT-52 command
 ;	----------------------------------------------------------------------------------------------------
-;	2015/02/27	-	Fix in SkipSpace about the bug found in SkipSpace by "Roland Leurs". Thanks you!
-;	2013/05/24	-   Added a tribute to the pioniers
-;   2013/04/12	-	SECOND VERSION BURNED ! Monitor works fine
-;				-	LOAD command ok
-;				-	MEMSIZE with decimal memory display ok
+;	2015/02/27	-	Fixed a bug in SkipSpace reported by Roland Leurs. Thank you!
+;	2013/05/24	-   Added a tribute to the pioneers
+;   2013/04/12	-	Programmed the second version; the monitor works correctly
+;				-	LOAD command works
+;				-	MEMSIZE displays memory size in decimal
 ;	2013/04/05	-   Fix in GetHexDigit
 ;	2013/03/29	-	Fix in WriteDecimal2D
-;	2013/03/26	-	Added WriteDecimal2D to print a number with the digit
-;	2013/03/25	-	Fix in WriteDecimalBytes, print at least one Zero.
-;	2013/03/22	-	Added automatic execute of Application Cart. init code
-;				-	Display the Application count in decimal 
-;				-	Display the Date and Time in decimal
-;				-	Display the memory size in decimal 
-;				-	Display the monitor version in decimal as: '1.2'
-;				-	display decimal routine ignore the firsts '0' on the left
-;				-	CA_Init is now checked and executed while monitor booting 
+;	2013/03/26	-	Added WriteDecimal2D to print a two-digit number
+;	2013/03/25	-	Fixed WriteDecimalBytes to print at least one zero
+;	2013/03/22	-	Added automatic execution of the application cartridge's init code
+;				-	Display the application count in decimal
+;				-	Display the date and time in decimal
+;				-	Display the memory size in decimal
+;				-	Display the monitor version in decimal as "1.2"
+;				-	Ignore leading zeros in the decimal display routine
+;				-	Check and execute CA_Init during monitor startup
 ;	2013/03/21	-	Added routine to display decimal values on the terminal
-;				-	Added CA_Init field in APP header for extra init program. Not used.
-;	2013/03/20	-	Added new Disgnostic cartridge, then Automatic moved before Application cart. checking
-;				-	Added Date and Time of applications cartridge			
+;				-	Added a CA_Init field to the APP header for an optional init program (unused)
+;	2013/03/20	-	Added a diagnostic cartridge; moved automatic cartridge checking before application cartridge checking
+;				-	Added date and time fields to the application cartridge
 ;	2013/03/18	-	Added GetHexDigit and LoadCodeSerial
 ;   2013/03/15	-	Removed CTRX on SETPIA
-;				-	Added Dump command display now the letter on the terminal
-;				-	Load command added without action
+;				-	Updated the DUMP command to display characters in the terminal
+;				-	Added the LOAD command (not yet functional)
 ;	----------------------------------------------------------------------------------------------------
-;   2013/02/24	-	FIRST VERSION BURNED ! The Board Works and tinyBasic too
+;   2013/02/24	-	Programmed the first version; the board and Tiny BASIC both work
 ;	----------------------------------------------------------------------------------------------------
-;               -   Updated to peform a Master Reset on the 6850
-;   2013/01/16	-	Updated to divide by 16 the clock of 6850
-;	2013/01/12	-	Updated, uppercase all received characters from UART when between [a,z]
-;	2013/01/05	-	Updated disable and reenable inerrupts
-;               -   Bug fixed, PIA was set as out instead of In mode.
-;	2012/12/19	-	Added init of UART, 8 bits 1 stop Parity None
+;               -   Updated to perform a master reset on the 6850
+;   2013/01/16	-	Updated to divide the 6850 clock by 16
+;	2013/01/12	-	Convert lowercase characters received from the UART to uppercase
+;	2013/01/05	-	Updated interrupt disable and re-enable handling
+;               -   Fixed a bug that set the PIA to output instead of input mode
+;	2012/12/19	-	Initialized the UART for 8 data bits, 1 stop bit, and no parity
 ;	2012/12/10	-	Added MEMSIZE
-;				-	Added SETPIA CTRX: to finish
-;				-	Using of DispatchCommands for the CLI
+;				-	Added SETPIA; CTRX handling remains to be completed
+;				-	Use DispatchCommands for the CLI
 ;	----------------------------------------------------------------------------------------------------
-;	2012/09/04	-	Creation
+;	2012/09/04	-	Created
 ;	----------------------------------------------------------------------------------------------------
 RamStart			equ	$0000
 RamEnd				equ	$7FFF
@@ -115,7 +115,7 @@ RDSTRBUFEND			equ	0
 STRDateSep			equ	'/'
 STRTimeSep			equ ':'
 ;	----------------------------------------------------------------------------------------------------
-;	Stack pointer while boot sequence before RAM size evaluation
+;	Stack pointers used during boot before RAM size evaluation
 BootSSP				equ	$100									;	size = 64 bytes
 BootUSP				equ	BootSSP-STACK_SIZE_S					;	size = 64 bytes
 
@@ -124,14 +124,14 @@ BootUSP				equ	BootSSP-STACK_SIZE_S					;	size = 64 bytes
 
                     ORG $0000
                     
-RamSize				rmb	2										;	Size of the RAM 
-RamTop				rmb	2										;	Top RAM address
-Swi3Vector			rmb	2										;	Vector address to SW3
-Swi2Vector			rmb	2										;	Vector address to SW2
-FirqVector			rmb	2										;	Vector address to FIRQ
-IrqVector			rmb	2										;	Vector address to IRQ
-SwiVector			rmb	2										;	Vector address to SWI
-NmiVector			rmb	2										;	Vector address to NMI
+RamSize				rmb	2										;	Size of RAM
+RamTop				rmb	2										;	Highest RAM address
+Swi3Vector			rmb	2										;	Vector address for SWI3
+Swi2Vector			rmb	2										;	Vector address for SWI2
+FirqVector			rmb	2										;	Vector address for FIRQ
+IrqVector			rmb	2										;	Vector address for IRQ
+SwiVector			rmb	2										;	Vector address for SWI
+NmiVector			rmb	2										;	Vector address for NMI
 Pia_CR				rmb 2										;	Scratch variable
 Pia_DDR				rmb 2										;	Scratch variable
 save1_reg8bits		rmb	1										;	Scratch variable
@@ -146,11 +146,11 @@ DumpLineAddress     rmb 2      									; 	Start address of current line
 DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
 DumpRemaining       rmb 2      									; 	Number of bytes left to display
 DumpPageLines       rmb 1      									; 	Lines displayed on the current VT100 page
-MemTestNext         rmb 2      ; Adresse du prochain seuil de progression
-MemTestStep         rmb 2      ; Taille d'un intervalle
-MemTestCells        rmb 1      ; Nombre de caractères déjà affichés
-MemTestStepIndex    rmb 1      ; Nombre de mises à jour effectuées
-MemTestCharCount    rmb 1      ; Nombre de caractères à afficher
+MemTestNext         rmb 2      ; Address of the next progress threshold
+MemTestStep         rmb 2      ; Size of one interval
+MemTestCells        rmb 1      ; Number of characters displayed so far
+MemTestStepIndex    rmb 1      ; Number of updates performed
+MemTestCharCount    rmb 1      ; Number of characters to display
 TicBoard            rmb 9
 TicCursor           rmb 1
 TicIndex            rmb 1
@@ -172,7 +172,7 @@ TicScanCount        rmb 1
 					fcb		$20,$26,$12,$04
 					fdb		FunctionsTable
 					
-OSStart:			;	Strategic init temporaly Stack pointer
+OSStart:			;	Initialize temporary stack pointers
 					lds		#BootSSP
 					ldu		#BootUSP
 					andcc	#$f0
@@ -199,15 +199,15 @@ OSStart:			;	Strategic init temporaly Stack pointer
 					ldx		#Vector_nmi
 					stx		NmiVector
 					
-					;	Init Uart for format 8N1 and dib by 16
-                    ;	CMOS 4060 has a crystal of 2457600 Hz => Q4: 2457600/16=153600 so need 153600/16=9600
-					lda		#$03						;	ACIA master reset
+					;	Initialize the UART for 8N1 with a clock divider of 16
+                    ;	The CMOS 4060 uses a 2,457,600 Hz crystal; Q4 = 153,600 Hz, then /16 = 9,600 baud
+					lda		#$03						;	Reset the ACIA
 					sta		Uart
 					
-					lda		#%00010101                  ;   %0001 0110 => 8N1, div by 16					
+					lda		#%00010101                  ;   %0001 0101 => 8N1, divider = 16
                     sta		Uart
 					
-                    ;   Diagnostic cartdridge inserted ? Code = DG
+                    ;   Is a diagnostic cartridge inserted? Code = DG
                     lda		MagicCartHigh
 					cmpa	#'D'
 					bne		RetAutoCart1
@@ -219,31 +219,31 @@ OSStart:			;	Strategic init temporaly Stack pointer
 					ldx		#STRDiagCartOk
 					lbsr	WriteString
 					
-					ldx		#RetAutoCart1				;	Load in X the return address in case of...				
-					jmp		AutoCartEntry				;	Jump to the first instruction
+					ldx		#RetAutoCart1				;	Load the return address into X
+					jmp		AutoCartEntry				;	Jump to the cartridge entry point
 										
-                    ;   Display system started
-RetAutoCart1:		andcc	#$A0                        ;   Enable all interrupts IRQ and FIRQ (E F H I N Z V C)
+                    ;   Display the startup message
+RetAutoCart1:		andcc	#$A0                        ;   Enable IRQ and FIRQ interrupts (E F H I N Z V C)
 
                     ldx		#STRSystemStart
 					lbsr	WriteString
 
-					;	Automatic memory checking and size compute by step of 512 bytes
+					;	Detect RAM size in 512-byte increments
 					ldx		#$0000
 MemCheck:    		lda  	511,x
-					coma                			
+					coma
 					sta  	511,x
-					cmpa 	511,x            			;	IS IT RAM?
-					bne  	MemCheckEnd        			;	BRANCH IF NOT (ROM, BAD RAM OR NO RAM)
+					cmpa 	511,x            			;	Is this RAM?
+					bne  	MemCheckEnd        			;	Branch if not (ROM, faulty RAM, or no RAM)
 					
-					leax 	512,x            			;	MOVE POINTER UP ONE
-					com  	512,x            			;	RE-COMPLEMENT TO RESTORE BYTE
-					bra  	MemCheck          			;	KEEP LOOKING FOR END OF RAM 
+					leax 	512,x            			;	Move the pointer up by one block
+					com  	512,x            			;	Complement again to restore the byte
+					bra  	MemCheck          			;	Continue searching for the end of RAM
 		  
 MemCheckEnd:   		
 					stx  	RamSize   
-                    leax    -1,x						;	for 32Kb: $8000
-                    stx  	RamTop         				;	for 32Kb: $7FFF
+                    leax    -1,x						;	For 32 KB: $8000
+                    stx  	RamTop         				;	For 32 KB: $7FFF
                     				
 					; Display detected RAM size in decimal
 
@@ -265,37 +265,37 @@ MemCheckEnd:
 					ldx     #STRStartupHelp
 					lbsr    WriteString
 					
-					;	use the calculated RAM size to set the stacks to the good location
-					lds		RamTop						;	set System stack
-					leax	-STACK_SIZE_S,s				;	x = x - STACK_SIZE_S
-					tfr		x,u							;	store x in User stack
+					;	Use the detected RAM size to set the stack pointers
+					lds		RamTop						;	Set the system stack
+					leax	-STACK_SIZE_S,s				;	X = S - STACK_SIZE_S
+					tfr		x,u							;	Set the user stack
 					
-                    ;	add here init of any additionnal hardware	
+                    ;	Add initialization for any additional hardware here
 					;	Set port as input
-					lda		#%11111011                  ;	clear bit DDR to access to DDR register
+					lda		#%11111011                  ;	Clear the DDR control bit to access the DDR
 					anda	PiaCRA
 					sta		PiaCRA
 					
-					lda		#PIA_INPUTS					;	pins are input
-					sta		PiaDDRA						;	set Direction register, b contains the good value
+					lda		#PIA_INPUTS					;	Pins are inputs
+					sta		PiaDDRA						;	Set the direction register to the value in B
 										
-                    lda		#%00000100                  ;	Set the DDR bit to enable next access to Data Register
+                    lda		#%00000100                  ;	Set the DDR bit to access the data register next
 					ora		PiaCRA
 					sta		PiaCRA			
 								
 					;	Set port as input
-					lda		#%11111011					;	clear bit DDR to access to DDR register
+					lda		#%11111011					;	Clear the DDR control bit to access the DDR
 					anda	PiaCRB
 					sta		PiaCRB
 					
-					lda		#PIA_INPUTS					;	pins are input
-					sta		PiaDDRB						;	set Direction register, b contains the good value
+					lda		#PIA_INPUTS					;	Pins are inputs
+					sta		PiaDDRB						;	Set the direction register to the value in B
 										
-                    lda		#%00000100                  ;	Set the DDR bit to enable next access to Data Register
+                    lda		#%00000100                  ;	Set the DDR bit to access the data register next
 					ora		PiaCRB
 					sta		PiaCRB			
 
-                    ;   Automatic cartdridge inserted ? Code = AT
+                    ;   Is an automatic cartridge inserted? Code = AT
                     lda		MagicCartHigh
 					cmpa	#'A'
 					bne		RetAutoCart2
@@ -307,11 +307,11 @@ MemCheckEnd:
 					ldx		#STRAutCartOk
 					lbsr	WriteString
 					
-					ldx		#RetAutoCart2				;	Load in X the return address in case of...				
-					jmp		AutoCartEntry				;	Jump to the first instruction
+					ldx		#RetAutoCart2				;	Load the return address into X
+					jmp		AutoCartEntry				;	Jump to the cartridge entry point
 
 					;	check for an application cartridge: Code = AP
-					;	Display the count of available Application and execute their init code if any
+					;	Display the number of available applications and run their init code, if any
 RetAutoCart2:		lda		MagicCartHigh
 					cmpa	#'A'
 					bne		Mainloop
@@ -324,17 +324,17 @@ RetAutoCart2:		lda		MagicCartHigh
 					lbsr	WriteString
 					
 					
-					ldy		#AutoCartEntry				;	Y = $8002		
-					ldb		#1							;	count of applications
+					ldy		#AutoCartEntry				;	Y = $8002
+					ldb		#1							;	Initialize the application count
 					
 _mnAppLoop:         pshs    b
 
-					ldx		CA_Init,y					;	Load the address of Init code if any
+					ldx		CA_Init,y					;	Load the init-code address, if present
 					cmpx	#$0000
 					beq		_mnAppLoop2
 					
-                    pshs    a,b,x,y						;	Be secure: save our registers before !
-					jsr		0,x							;	Execute init code
+                    pshs    a,b,x,y						;	Save registers before calling the init code
+					jsr		0,x							;	Execute the init code
 					puls    a,b,x,y
                     
 _mnAppLoop2:       	ldd     CA_Next,y					
@@ -351,12 +351,12 @@ _mnAppLoopEnd:		ldx		#STRCountApp
 					lbsr	WriteString
 
 					puls	b
-					clra								;	clear upper bytes
-					std		decimalbuffer+2				;	store D to display
+					clra								;	Clear the upper bytes
+					std		decimalbuffer+2				;	Store D for display
 					clr		decimalbuffer
 					clr		decimalbuffer+1
 					ldx		#decimalbuffer
-					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimalBytes			;	Print the 4-byte value in decimal; decimalbuffer is cleared
 					
 					ldx		#STRNewLine
 					lbsr	WriteString
@@ -384,27 +384,27 @@ _MainloopPrompt:
 					ldx		#STRNewLine
 					lbsr	WriteString
 
-					;	experimentation
-					ldy		#DispatchCommands				;	Y = jumps table
-FindCmd:			ldx		#promptLine						;	X = String entered
+					;	Command dispatch
+					ldy		#DispatchCommands				;	Y = command dispatch table
+FindCmd:			ldx		#promptLine						;	X = entered command
 
-					pshs	y								;	save y before change
-					ldy		,y								;	load content of Y with command string to check
-					lbsr	CompareString					;	compare
+					pshs	y								;	Save Y before changing it
+					ldy		,y								;	Load the command string from the table
+					lbsr	CompareString					;	Compare the strings
 					beq		FoundCmd				
-					puls	y								;	restore
+					puls	y								;	Restore Y
 					
-					leay	4,y								;	not found, inc to next command to check
-					ldd		,y								;	load D with the content at Y
-					cmpd	#$0000							;	is the end of table (No address)?
-					bne		FindCmd							;	No, loop again
+					leay	4,y								;	No match; advance to the next command
+					ldd		,y								;	Load the table entry into D
+					cmpd	#$0000							;	Is this the end of the table (no address)?
+					bne		FindCmd							;	No; continue searching
 					
-					ldx		#STRSorry						;	end of table, unknow command
+					ldx		#STRSorry						;	End of table: unknown command
 					lbsr	WriteString
 					
-					bra		Mainloop                        ;	go main loop 
+					bra		Mainloop                        ;	Return to the main loop
 					
-FoundCmd:			puls	y								;	reload X with last table address
+FoundCmd:			puls	y								;	Restore the table address in Y
                     leay    2,y
                     ldy     ,y
 					jmp     ,y								
@@ -498,19 +498,19 @@ mnVersion:			ldx		#STRVersion
 					
 					clra	
 					ldb		Major
-					std		decimalbuffer+2				;	store D to display
+					std		decimalbuffer+2				;	Store D for display
 					clr		decimalbuffer
 					clr		decimalbuffer+1
 					ldx		#decimalbuffer
-					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimalBytes			;	Display the version number; decimalbuffer is cleared
 					
-                	lda		#'.'						;	symbol for data to display
+                	lda		#'.'						;	Decimal point
 					lbsr	PutChar						;	display
 										
 					clra	
 					ldb		Minor
-					std		decimalbuffer+2				;	store D to display
-					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+					std		decimalbuffer+2				;	Store D for display
+					lbsr	WriteDecimalBytes			;	Display the value in decimal; decimalbuffer is cleared
 					
 					ldx		#STRNewLine
                 	lbsr	WriteString					
@@ -520,12 +520,12 @@ mnMemSize:			ldx		#STRMemSize1
                 	lbsr	WriteString
 					
 					ldd		RamSize						;	Get the total RAM available
-					std		decimalbuffer+2				;	store D to display
+					std		decimalbuffer+2				;	Store D for display
                                                     
 					clr		decimalbuffer
 					clr		decimalbuffer+1
 					ldx		#decimalbuffer
-					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimalBytes			;	Display the value in decimal; decimalbuffer is cleared
 					
 					ldx		#STRMemSize2
                 	lbsr	WriteString
@@ -535,51 +535,51 @@ mnMemSize:			ldx		#STRMemSize1
 					lbra	Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	LIST Command
-mnList:				lda		MagicCartHigh				;	Check if a cartidge is inserted		
+mnList:				lda		MagicCartHigh				;	Check if a cartridge is inserted
 					cmpa	#'A'
-					lbne	_mnListFailed				;	no
+					lbne	_mnListFailed				;	No
 					
 					lda		MagicCartLow
 					cmpa	#'P'
-					lbne	_mnListFailed				;	no
+					lbne	_mnListFailed				;	No
 					
 					ldy		#AutoCartEntry				;	Y = $8002				
-_mnListLoop:		leax	CA_Name,y					;	display the name
+_mnListLoop:		leax	CA_Name,y					;	Display the application name
 					lbsr	WriteString	
 					
-					lda		#$09						;	tabulation
+					lda		#$09						;	Tab character
 					lbsr	PutChar
-					lda		#'$'						;	Hexa symbol
+					lda		#'$'						;	Hexadecimal prefix
 					lbsr	PutChar
 										
-					ldd		CA_Run,y					;	print the start address
+					ldd		CA_Run,y					;	Print the start address
 					lbsr	WriteHexByte
 					
 					tfr		b,a
 					lbsr	WriteHexByte
 					
-                    lda		#$09						;	Space separator
+                    lda		#$09						;	Tab separator
 					lbsr	PutChar
 
-                    ;	DATE: DDDDDDDM.MMMDDDDD
-					ldd		CA_Date,y					;	Write year as YYYY
+                    ;	Date bit layout: YYYYYYYM.MMMDDDDD
+					ldd		CA_Date,y					;	Write the year as YYYY
 					anda	#%11111110
 					lsra
 					tfr		a,b
                     clra
 					addd	#1980
 
-					std		decimalbuffer+2				;	store D to display
+					std		decimalbuffer+2				;	Store D for display
 					clr		decimalbuffer
 					clr		decimalbuffer+1
 					ldx		#decimalbuffer
-					lbsr	WriteDecimalBytes			;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimalBytes			;	Print the value in decimal; decimalbuffer is cleared
 				
             
 					lda		#STRDateSep
 					lbsr	PutChar	
 					
-					ldd		CA_Date,y					;	Write month as MM
+					ldd		CA_Date,y					;	Write the month as MM
 					lsrb	
 					lsrb	
 					lsrb	
@@ -593,34 +593,34 @@ _mnListLoop:		leax	CA_Name,y					;	display the name
 					ora		save1_reg8bits
 					sta		decimalbuffer+3					
 					ldx		#decimalbuffer
-					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimal2D				;	Print the value in decimal; decimalbuffer is cleared
 
 					lda		#STRDateSep
 					lbsr	PutChar	
 					
-					ldd		CA_Date,y					;	Write day as DD
+					ldd		CA_Date,y					;	Write the day as DD
 					andb	#%00011111
 					stb		decimalbuffer+3					
 					ldx		#decimalbuffer
-					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimal2D				;	Print the value in decimal; decimalbuffer is cleared
                     
-					lda		#$09						;	Space separator
+					lda		#$09						;	Tab separator
 					lbsr	PutChar
 					
-					;	TIME:	HHHHHMMM.MMMSSSSS
-					ldd		CA_Time,y					;	Write Hour as HH
+					;	Time bit layout: HHHHHMMM.MMMSSSSS
+					ldd		CA_Time,y					;	Write the hour as HH
 					lsra	
 					lsra	
 					lsra	
 					sta		decimalbuffer+3
 					clra
 					ldx		#decimalbuffer
-					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimal2D				;	Print the value in decimal; decimalbuffer is cleared
                     
 					lda		#STRTimeSep
 					lbsr	PutChar	                    
 					
-					ldd		CA_Time,y					;	Write Minute as MM
+					ldd		CA_Time,y					;	Write the minute as MM
 					lsrb
 					lsrb
 					lsrb
@@ -635,7 +635,7 @@ _mnListLoop:		leax	CA_Name,y					;	display the name
 					sta		decimalbuffer+3
 					clra					
 					ldx		#decimalbuffer
-					lbsr	WriteDecimal2D				;	print the 4 bytes in decimal, decimalbuffer is cleared
+					lbsr	WriteDecimal2D				;	Print the value in decimal; decimalbuffer is cleared
 					
 					
 _mnList2:           ldx		#STRNewLine
@@ -656,45 +656,45 @@ _mnListFailed:		ldx		#STRListFailed
 					
 ;	----------------------------------------------------------------------------------------------------
 ;	RUN Command
-mnRun:				lbsr	SkipSpace					;	skip space from current X									
-					lbsr	ReadHexFromString			;	read hexa address pointed by X and store it to D
-					tfr		d,y							;	store D in Y
+mnRun:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					tfr		d,y							;	Store D in Y
 
-                    jsr     0,y                    		;	Jump to this address given to run the program
+                    jsr     0,y                    		;	Call the program at this address
                     lbra	Mainloop
 					
 ;	----------------------------------------------------------------------------------------------------
 ;	LOAD Command
-mnLoad:				lbsr	SkipSpace					;	skip space from current X									
-					lbsr	ReadHexFromString			;	read hexa address pointed by X and store it to D
-					tfr		d,y							;	store D in X, the start address where upload the program
+mnLoad:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					tfr		d,y							;	Store the program's load address in Y
 
 					ldx		#STRLoading
 					lbsr	WriteString	
 												
-					lbsr	WriteHexByte				;	write the byte of A
+					lbsr	WriteHexByte				;	Write the byte in A
 
-					tfr		b,a							;	write the byte of B
+					tfr		b,a							;	Write the byte in B
 					lbsr	WriteHexByte
                                  					
 					ldx		#STRNewLine
 					lbsr	WriteString	
 									
 														;	Y = start address
-					lbsr	LoadCodeSerial				;	Code loading form Serial port RS-232					
+					lbsr	LoadCodeSerial				;	Load code from the RS-232 serial port
 					
                     lbra	Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	PEEK Command
-mnRead:				lbsr	SkipSpace					;	skip space from current X									
-					lbsr	ReadHexFromString			;	read hexa value pointed by X and store it to D
-					tfr		d,x							;	store D in X
+mnRead:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					tfr		d,x							;	Store D in X
 					
 					lda		#'$'						;	hex value prefix
 					lbsr	PutChar						;	display
 					lda		,x							;	load A with the content at the X address
 					sta		save_count
-					lbsr	WriteHexByte				;	display A
+					lbsr	WriteHexByte				;	Display the byte in A
 					
                                             
 					lda		#' '						;	separator
@@ -703,7 +703,7 @@ mnRead:				lbsr	SkipSpace					;	skip space from current X
 					lda		#'%'						;	binary value prefix
 					lbsr	PutChar						;	display
 					lda		save_count
-					lbsr	WriteBinByte				;	display A
+					lbsr	WriteBinByte				;	Display the byte in A
 
 					lda		#' '						;	decimal value prefix
 					lbsr	PutChar
@@ -750,23 +750,23 @@ mnRead:				lbsr	SkipSpace					;	skip space from current X
 
 ;	----------------------------------------------------------------------------------------------------
 ;	POKE Command
-mnWrite:			lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read hexa value to poke pointed by X and store it to D
-					;stb		save1_reg8bits					;	only LSB in B will be used
+mnWrite:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal byte value at X into D
+					;stb		save1_reg8bits					;	Only the least significant byte in B is used
 					pshs	b
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnWrite2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnWrite2:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+_mnWrite2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
 					
-					tfr		d,x							;	store D in X
+					tfr		d,x							;	Store the address in X
 					puls	b
 					stb		0,x
 					
@@ -775,83 +775,83 @@ _mnWrite2:			lbsr	SkipSpace					;	skip space from current X
 ;	----------------------------------------------------------------------------------------------------
 ;	DUMP Command
 ;	----------------------------------------------------------------------------------------------------
-mnDump:				lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read hexa value = count and store it to D
+mnDump:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the byte count into D
 					std		DumpRemaining
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnDump2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnDump2:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+_mnDump2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal start address into D
 					
-					tfr		d,y							;	store D (adress start) in Y										
+					tfr		d,y							;	Store the start address in Y
 					
-					; Select display according to terminal mode
+					; Select the display format for the current terminal mode
                     tst     VT100Mode
                     bne     _mnDumpVT100
 
-                    ; Original DUMP implementation Terminal ASCII mode
+                    ; Original DUMP implementation for classic terminal mode
 
 _mnDump3:			ldd		DumpRemaining
 					cmpd	#$0000
 					beq		_mnDumpDone
 					
-					subd	#1								;	decrement count
+					subd	#1								;	Decrement the remaining count
 					std		DumpRemaining
 						
-					lda		#'$'						;	symbol for data to display
-					lbsr	PutChar						;	display
+					lda		#'$'						;	Hexadecimal prefix
+					lbsr	PutChar						;	Display the prefix
 					
 					tfr		y,d
-					lbsr	WriteHexByte				;	display upper D = A
+					lbsr	WriteHexByte				;	Display the high byte (A)
 					
 					tfr		b,a
-					lbsr	WriteHexByte				;	display lower D = B
+					lbsr	WriteHexByte				;	Display the low byte (B)
 
-					lda		#':'						;	symbol separator
-					lbsr	PutChar						;	display
+					lda		#':'						;	Address/value separator
+					lbsr	PutChar						;	Display the separator
 					
-					lda		#'$'						;	symbol for data to display
-					lbsr	PutChar						;	display
-					lda		,y							;	load A with the content at the X address
-					lbsr	WriteHexByte				;	display A
+					lda		#'$'						;	Hexadecimal prefix
+					lbsr	PutChar						;	Display the prefix
+					lda		,y							;	Load the byte at the address in Y
+					lbsr	WriteHexByte				;	Display the byte in A
 					
                                             
-					lda		#' '						;	separator
-					lbsr	PutChar						;	display					
+					lda		#' '						;	Separator
+					lbsr	PutChar						;	Display the separator
                         
-					lda		#'b'						;	symbol for data to display
-					lbsr	PutChar						;	display
-					lda		,y							;	load A with the content at the X address
-					lbsr	WriteBinByte				;	display A
+					lda		#'b'						;	Binary prefix
+					lbsr	PutChar						;	Display the prefix
+					lda		,y							;	Load the byte at the address in Y
+					lbsr	WriteBinByte				;	Display the byte in A
 							
 							
-					lda		#' '						;	separator
-					lbsr	PutChar						;	display	
-					lda		,y							;	load A with the content at the X address
+					lda		#' '						;	Separator
+					lbsr	PutChar						;	Display the separator
+					lda		,y							;	Load the byte at the address in Y
 										
-					cmpa    #$20                    	;   is the char <= SPACE ?
-                    ble     _mnDump4		          	;   yes		
+					cmpa    #$20                    	;	Is the character below SPACE?
+                    ble     _mnDump4		          	;	Yes
 					
-					cmpa	#$7F						;	is the char >= DEL ?
-					bge		_mnDump4					;   yes		
+					cmpa	#$7F						;	Is the character at or above DEL?
+					bge		_mnDump4					;	Yes
 					
-                    lbsr	PutChar						;	display
+                    lbsr	PutChar						;	Display the character
 					bra		_mnDump5
 					
 _mnDump4:			lda		#'.'
-					lbsr	PutChar						;	display
+					lbsr	PutChar						;	Display a dot for non-printable characters
 					
 _mnDump5:			ldx		#STRNewLine
                 	lbsr	WriteString					
 					
-					leay	1,y							;	next value
+					leay	1,y							;	Advance to the next byte
 					bra		_mnDump3
 					
 _mnDumpDone:		lbra	Mainloop					
@@ -1115,46 +1115,46 @@ _mnDumpVT100Done:
 ;	----------------------------------------------------------------------------------------------------
 ;	COPY Command
 ;	----------------------------------------------------------------------------------------------------
-mnCopy:				lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read hexa value = count and store it to D
-					stb		save_count					;	only LSB in B will be used
+mnCopy:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the byte count into D
+					stb		save_count					;	Save the count from B
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnCopy2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnCopy2:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+_mnCopy2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal source address into D
 					
-					tfr		d,y							;	store D (adress source) in Y										
+					tfr		d,y							;	Store the source address in Y
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnCopy3
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnCopy3:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+_mnCopy3:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal destination address into D
 					
-					tfr		d,x							;	store D (adress destination) in X	
+					tfr		d,x							;	Store the destination address in X
 					
-                    ldb		save_count					;	reload the count
+                    ldb		save_count					;	Reload the count
 _mnCopy4:			cmpb	#0
 					beq		_mnCopyDone
 					
-					decb								;	decrement count in B
+					decb								;	Decrement the count in B
 						
                     lda     ,y
                     sta     ,x
                     
-					leay	1,y							;	next value Y = Y +1
+					leay	1,y							;	Advance the source address
 					leax	1,x
 					bra		_mnCopy4
 					
@@ -1162,23 +1162,23 @@ _mnCopyDone:		lbra	Mainloop
 
 ;	----------------------------------------------------------------------------------------------------
 ;	ORI Command
-mnOri:				lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read mask to set pointed by X and store it to D
-					;stb		save1_reg8bits					;	only LSB in B will be used										
+mnOri:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the mask at X into D
+					;stb		save1_reg8bits					;	Only the least significant byte in B is used
 					pshs	b
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnOri2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 
-_mnOri2:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+_mnOri2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address into D
 					
-					tfr		d,x							;	store D in X
+					tfr		d,x							;	Store the address in X
 					puls	b
 					orb		,x
 					stb		,x
@@ -1187,22 +1187,22 @@ _mnOri2:			lbsr	SkipSpace					;	skip space from current X
 
 ;	----------------------------------------------------------------------------------------------------
 ;	ANDI Command
-mnAndi:				lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read mask to set pointed by X and store it to D
-					;stb		save1_reg8bits					;	only LSB in B will be used
+mnAndi:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the mask at X into D
+					;stb		save1_reg8bits					;	Only the least significant byte in B is used
 					pshs	b
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnAndi2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 
-_mnAndi2:			lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
+_mnAndi2:			lbsr	ReadHexFromString			;	Read the hexadecimal address into D
 					
-					tfr		d,x							;	store D in X
+					tfr		d,x							;	Store the address in X
 					puls	b
 					andb	,x
 					stb		,x
@@ -1223,28 +1223,28 @@ mnSw3:              swi3
 					lbra	Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	BSET Command
-mnBset:				lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read hexa value as bit number to set pointed by X and store it to D
+mnBset:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the bit number to set into D
 					
 					cmpd	#8
 					bpl     _mnBset1
-					stb		save1_reg8bits					;	only LSB in B will be used as bit number
+					stb		save1_reg8bits					;	Use the least significant byte in B as the bit number
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnBset2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnBset1:			ldx		#STRHow						;	bit number incorrect
+_mnBset1:			ldx		#STRHow						;	Invalid bit number
 					lbsr	WriteString					
                 	lbra	Mainloop			
 
-_mnBset2:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
-					tfr		d,x							;	store D in X
+_mnBset2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address into D
+					tfr		d,x							;	Store the address in X
 					
 					lda		save1_reg8bits					;	A = bit number
 					ldb		#$01						;	B = mask
@@ -1254,36 +1254,36 @@ _mnBset3:			cmpa	#0
 					deca
 					bra		_mnBset3
 					
-_mnBset4:          	orb		,x							;	B= B OR (x) 
-					stb		,x							;	(x) = B
+_mnBset4:          	orb		,x							;	B = B OR (X)
+					stb		,x							;	Store B at X
 
 					lbra	Mainloop
 
 ;	----------------------------------------------------------------------------------------------------
 ;	BCLR Command
-mnBclr:				lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read hexa value as bit number to set pointed by X and store it to D
+mnBclr:				lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the bit number to clear into D
 					
 					cmpd	#8
 					bpl		_mnBclr1
 					
-					stb		save1_reg8bits					;	only LSB in B will be used as bit number
+					stb		save1_reg8bits					;	Use the least significant byte in B as the bit number
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnBclr2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnBclr1:			ldx		#STRHow						;	bit number incorrect
+_mnBclr1:			ldx		#STRHow						;	Invalid bit number
 					lbsr	WriteString					
                 	lbra	Mainloop	
 					
-_mnBclr2:			lbsr	SkipSpace					;	skip space from current X	
-					lbsr	ReadHexFromString			;	read hexa adr value pointed by X and store it to D
-					tfr		d,x							;	store D in X
+_mnBclr2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal address into D
+					tfr		d,x							;	Store the address in X
 					
 					lda		save1_reg8bits					;	A = bit number
 					ldb		#$FE						;	B = mask
@@ -1293,73 +1293,73 @@ _mnBclr3:			cmpa	#0
 					deca
 					bra		_mnBclr3
 					
-_mnBclr4:          	andb	,x							;	B = B AND (x) 
-					stb		,x							;	(x) = B
+_mnBclr4:          	andb	,x							;	B = B AND (X)
+					stb		,x							;	Store B at X
 
 					lbra	Mainloop
 
 ;	----------------------------------------------------------------------------------------------------
 ;	PIA DATA REGISTER Command
-mnPiadr:			lbsr	SkipSpace					;	skip space from current X	
-					lda		,x+							;	check the port
-					cmpa	#'A'						;	is port A requested ?
-					beq		mnPiadr1					;	Yes port A, else port B
+mnPiadr:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lda		,x+							;	Check the port
+					cmpa	#'A'						;	Is port A requested?
+					beq		mnPiadr1					;	Yes: port A; otherwise, check port B
 							
 					cmpa	#'B'
 					bne		mnPiadr6
 						
 					ldy		#PiaCRB
-					sty		Pia_CR						;	contains the correct CR according to port A or B
+					sty		Pia_CR						;	Store the control-register address for port B
 					ldy		#PiaDDRB
-					sty		Pia_DDR						;	contains the correct DDR according to port A or B
+					sty		Pia_DDR						;	Store the data-direction-register address for port B
 					
 					bra		mnPiadr2
 					
 mnPiadr1:			ldy		#PiaCRA
-					sty		Pia_CR						;	contains the correct CR according to port A or B
+					sty		Pia_CR						;	Store the control-register address for port A
 					ldy		#PiaDDRA
-					sty		Pia_DDR						;	contains the correct DDR according to port A or B
+					sty		Pia_DDR						;	Store the data-direction-register address for port A
 					
-mnPiadr2:			lda		,x+							;	check the separator
+mnPiadr2:			lda		,x+							;	Check the separator
 					cmpa	#','
 					bra     mnPiadr3
                     
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-mnPiadr3:			lda		,x+							;	check the separator
+mnPiadr3:			lda		,x+							;	Check the input/output mode
 					cmpa	#'I'
 					beq		mnPiadr4
 
-					ldb		#PIA_OUTUTS					;	PINs will be in Output
+					ldb		#PIA_OUTUTS					;	Set the pins as outputs
 					bra		mnPiadr5
 					
-mnPiadr4:			ldb		#PIA_INPUTS					;	PINs will be in Input
+mnPiadr4:			ldb		#PIA_INPUTS					;	Set the pins as inputs
 
 					
-mnPiadr5:			lda		#$FB						;	clear bit DDR to access to DDR register
+mnPiadr5:			lda		#$FB						;	Clear the DDR control bit to access the DDR
 					anda	[Pia_CR]
 					sta		[Pia_CR]
 					
-					stb		[Pia_DDR]					;	set Direction register, b contains the good value
+					stb		[Pia_DDR]					;	Set the direction register to the value in B
 					
 					
-                    lda		#$04						;	Set the DDR bit to enable next access to Data Register
+                    lda		#$04						;	Set the DDR bit to access the data register next
 					ora		[Pia_CR]
 					sta		[Pia_CR]
 					
                     lbra	Mainloop
 					
-mnPiadr6:			ldx		#STRWhat					;	Misunderstood: isn't port A or B....
+mnPiadr6:			ldx		#STRWhat					;	Invalid port; expected A or B
 					lbsr	WriteString
                     lbra	Mainloop
 	
 ;	----------------------------------------------------------------------------------------------------
 ;	PIA RD Command
-mnPiard:			lbsr	SkipSpace					;	skip space from current X	
-					lda		,x+							;	check the port
-					cmpa	#'A'						;	is port A requested ?
+mnPiard:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lda		,x+							;	Check the port
+					cmpa	#'A'						;	Is port A requested?
 					beq		mnPiard1				
 
 					cmpa	#'B'
@@ -1370,19 +1370,19 @@ mnPiard:			lbsr	SkipSpace					;	skip space from current X
 					
 mnPiard1:			ldy		#PiaORA
 
-mnPiard2:			lda		#'$'						;	symbol for data to display
-					lbsr	PutChar						;	display
-					lda		0,y							;	load A with the content of PIA DDRx
-					lbsr	WriteHexByte				;	display A
+mnPiard2:			lda		#'$'						;	Hexadecimal prefix
+					lbsr	PutChar						;	Display the prefix
+					lda		0,y							;	Load the PIA output register into A
+					lbsr	WriteHexByte				;	Display the byte in A
 					
                                             
-					lda		#' '						;	separator
-					lbsr	PutChar						;	display					
+					lda		#' '						;	Separator
+					lbsr	PutChar						;	Display the separator
                         
-					lda		#'b'						;	symbol for data to display
-					lbsr	PutChar						;	display
-					lda		0,y							;	reload A with the content of PIA DDRx
-					lbsr	WriteBinByte				;	display A
+					lda		#'b'						;	Binary prefix
+					lbsr	PutChar						;	Display the prefix
+					lda		0,y							;	Reload the PIA output register into A
+					lbsr	WriteBinByte				;	Display the byte in A
 							
 					ldx		#STRNewLine
                 	lbsr	WriteString
@@ -1394,20 +1394,20 @@ mnPiard3:			ldx		#STRWhat
                     lbra	Mainloop					
 ;	----------------------------------------------------------------------------------------------------
 ;	PIA WR Command
-mnPiawr:			lbsr	SkipSpace					;	skip space from current X				
-					lbsr	ReadHexFromString			;	read hexa value to write pointed by X and store it to D
-					;stb	save1_reg8bits					;	only LSB in B will be used
+mnPiawr:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lbsr	ReadHexFromString			;	Read the hexadecimal byte value at X into D
+					;stb	save1_reg8bits					;	Only the least significant byte in B is used
 					
-					lda		,x+							;	check the separator
+					lda		,x+							;	Check the separator
 					cmpa	#','
 					beq		_mnPiawr2
 					
-					ldx		#STRSyntErr					;	failed
+					ldx		#STRSyntErr					;	Invalid syntax
 					lbsr	WriteString					
                 	lbra	Mainloop
 					
-_mnPiawr2:			lbsr	SkipSpace					;	skip space from current X	
-					lda		,x+							;	get the correct PIA port A or B to write
+_mnPiawr2:			lbsr	SkipSpace					;	Skip spaces in the command line
+					lda		,x+							;	Get the PIA port (A or B) to write to
 					cmpa	#'A'
 					beq		_mnPiawr3
 				
@@ -1419,7 +1419,7 @@ _mnPiawr2:			lbsr	SkipSpace					;	skip space from current X
 					
 _mnPiawr3:			ldy		#PiaORA
 
-_mnPiawr4:			stb		0,y							;	B already contains the value to write				
+_mnPiawr4:			stb		0,y							;	B already contains the value to write
                     lbra	Mainloop
 					
 _mnPiawr5:			ldx		#STRWhat
@@ -1443,11 +1443,11 @@ _mnMemTestRun:
                     lbsr    MemTest
                     lbsr    MemTestDisplayMemoryEnd
 
-                    ; En VT100, placer le prompt sur la dernière ligne
+                    ; In VT100 mode, move the prompt to the last row
                     tst     VT100Mode
                     beq     _mnMemTestReturn
 
-                    lda     #23             ; Dernière ligne (24 lignes)
+                    lda     #23             ; Last row (24 rows total)
                     ldb     #0
                     lbsr    VT100_CursorPosition
 
@@ -1458,8 +1458,8 @@ MemTestDisplayMemoryEnd:
                     tst     VT100Mode
                     beq     _MemTestDisplayMemoryEndWrite
 
-                    lda     #12
-                    ldb     #32
+                    lda     #13
+                    ldb     #30
                     lbsr    VT100_CursorPosition
 
 _MemTestDisplayMemoryEndWrite:
@@ -1484,7 +1484,7 @@ MemTestDisplay:
 
                     lbsr    VT100_ClearScreen
 
-                    ; Titre - ligne 0, largeur complète en vidéo inverse
+                    ; Title - row 0, full-width reverse video
                     lbsr    VT100_ReverseOn
 
                     lda     #0
@@ -1494,7 +1494,7 @@ MemTestDisplay:
                     ldx     #STRVT100BlankLine
                     lbsr    WriteString
 
-                    ; Titre centré sur la ligne 0
+                    ; Center the title on row 0
                     lda     #0
                     ldb     #25
                     lbsr    VT100_CursorPosition
@@ -2366,47 +2366,47 @@ WS_done:			puls	a,x,cc
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
-; Read a string from the ACIA/Terminal Console
-; arguments:	X = pointer to string buffer
-;				B = maximum character count in B
-; returns:		string copied to buffer
-; destroys:		A,B
+; Read a string from the ACIA/terminal console
+; Input: X = pointer to the string buffer
+;        B = maximum number of characters
+; Returns: string copied to the buffer
+; Clobbers: A, B
 
-ReadString:			pshs	x					;	save buffer origin
+ReadString:			pshs	x					;	Save the buffer start address
 
-					decb						;	leave room for null char.
-					abx							;	save buffer end
+					decb						;	Leave room for the null terminator
+					abx							;	Calculate the buffer end address
 					pshs	x
-					ldx		RDSTRBUFSTART,s		;	restore buffer origin
+					ldx		RDSTRBUFSTART,s		;	Restore the buffer start address
 					
 rl_getchar:			lbsr	GetCharUntil
-					cmpa	#NLCHAR				;	return could be CR or LF
+					cmpa	#NLCHAR				;	Stop on CR or LF
 					beq		rl_linedone
 					
 					cmpa	#CRCHAR
 					beq		rl_linedone
 		
-					cmpa	#BACKSPACECHAR		;	handle delete or backspace
+					cmpa	#BACKSPACECHAR		;	Handle backspace or delete
 					beq		rl_deletechar
 		
 					cmpa	#DELETECHAR
 					beq		rl_deletechar
 					
-					; lbsr	VALIDATE_ALL		;	validate character
+					; lbsr	VALIDATE_ALL		;	Validate the character
 					; bvs		rl_getchar
 					
-rl_storechar:		cmpx	RDSTRBUFEND,s		;	max amount of characters typed?
-					bge		rl_getchar			;	yes, don't store character
+rl_storechar:		cmpx	RDSTRBUFEND,s		;	Has the maximum input length been reached?
+					bge		rl_getchar			;	Yes; do not store the character
 					
-					lbsr	PutChar				;	echo character
-					sta		,x+					;	store char in buffer
+					lbsr	PutChar				;	Echo the character
+					sta		,x+					;	Store the character in the buffer
 					bra		rl_getchar
 					
-rl_deletechar:		cmpx	RDSTRBUFSTART,s		;	don't delete if at first char
+rl_deletechar:		cmpx	RDSTRBUFSTART,s		;	Do not delete before the first character
 					beq		rl_getchar
 		
 					lda		#$08
-					lbsr	PutChar				;	send delete sequence (\b space \b)
+					lbsr	PutChar				;	Send the erase sequence (\b space \b)
 		
 					lda		#$20
 					lbsr	PutChar
@@ -2414,21 +2414,21 @@ rl_deletechar:		cmpx	RDSTRBUFSTART,s		;	don't delete if at first char
 					lda		#$08
 					lbsr	PutChar
 		
-					lda		#0					;	overwrite last char with 0
+					lda		#0					;	Replace the last character with a null
 					sta		,-x
 					bra		rl_getchar
 					
-rl_linedone:		lda		#0					;	null-terminate the string
+rl_linedone:		lda		#0					;	Null-terminate the string
 					sta		,x+
 					
-					leas	2,s					;	throw away end address
-					puls	x					;	restore X
+					leas	2,s					;	Discard the saved buffer end address
+					puls	x					;	Restore X
 					
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
-;	register: X = string where to skip space
-;	output: X = next character not equal to SPACE
+;	Input: X = string to scan
+;	Output: X points to the first non-space character
 
 SkipSpace:    		lda    ,x
 					cmpa   #SPACE
@@ -2439,24 +2439,24 @@ SkipSpaceEnd:  		rts
 
 					
 ;	----------------------------------------------------------------------------------------------------
-;	compare the strings
-;	register: X = prompt line string
-;	register: Y = reference string
-;	CCR.Z = 1 if equal else 0
-;	output:	x point to the next character to compare after the recognized sub-string reference
+;	Compare two strings
+;	Input: X = command-line string
+;	       Y = reference string
+;	CCR.Z = 1 if the strings are equal; otherwise, 0
+;	Output: X points to the next character after the matched substring
 ;
-;	ex:	X = "READ FFFE"		Y = "READ"
+;	Example: X = "READ FFFE", Y = "READ"
 
 CompareString:		pshs	a,y
 
-_CompareString:		lda		,y+						;	get a character from reference string
-					cmpa	#0						;	compare to EOS
-					beq		_CMPStringdone			;	YES, end of string
+_CompareString:		lda		,y+						;	Get a character from the reference string
+					cmpa	#0						;	Compare with the end-of-string marker
+					beq		_CMPStringdone			;	Yes; the reference string has ended
 					
-					cmpa	,x+						;	compare this ref character with the entered
-					bne		_CMPStringfailed		;	different
+					cmpa	,x+						;	Compare with the entered character
+					bne		_CMPStringfailed		;	They differ
 										
-					bra		_CompareString			;	continue
+					bra		_CompareString			;	Continue comparing
 					
 _CMPStringfailed:	puls	a,y
 					andcc	#$FB					;	clear bit Z					
@@ -2468,9 +2468,9 @@ _CMPStringdone:		puls	a,y
 
 ;	----------------------------------------------------------------------------------------------------
 ;	compare the strings
-;	register: X = string where to find inside the second
-;	register: Y = second string
-;	CCR.Z = 1 if equal else 0
+;	Register: X = substring to find
+;	Register: Y = string to search
+;	CCR.Z = 1 if the substring is found; otherwise, 0
 
 StartWithString:	pshs	a,y
 
@@ -2478,10 +2478,10 @@ _StartWithString:	lda		,x+
 					cmpa	,y+
 					bne		_StartWithfailed
 					
-					cmpa	#0                      ;   end if null termintated
+					cmpa	#0                      ;   End of the null-terminated string
 					beq		_StartWithdone
                     
-                    cmpa	#' '                    ;   end if space
+                    cmpa	#' '                    ;   End of the string or a space
 					beq		_StartWithdone
                     
 					bra		_StartWithString
@@ -2542,7 +2542,7 @@ _WriteBinByte:		puls	b,cc
 					rts
 					
 ;	----------------------------------------------------------------------------------------------------
-;	Convert the LSB content of register A to ASCI representation and call PutChar to display it
+;	Convert the LSB of register A to ASCII and call PutChar to display it
 PutHexChar			pshs	a,cc
 					anda	#$0F
 					adda	#'0'
@@ -2555,9 +2555,9 @@ _PutHexChar1		lbsr	PutChar
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
-;	Write on the terminal, the content of the last byte of the buffer (4-bytes) pointed by X
-;	Print only 2 digit on this end byte
-;	Number at that location is destroyed by the process.
+;	Write the last byte of the 4-byte buffer pointed to by X to the terminal
+;	Print only the last two digits
+;	The value at that location is destroyed by this routine
 
 WriteDecimal2D:		pshs	a,b,x,y,u
 							
@@ -2568,7 +2568,7 @@ WriteDecimal2D:		pshs	a,b,x,y,u
 					
 					lda 	,x
                     
-					lbsr	WriteHexByte		;	FIX: More quick to reuse this routine
+					lbsr	WriteHexByte		;	Reuse this routine for a quicker conversion
 					
 					;pshs    a
 					;lsra
@@ -2576,7 +2576,7 @@ WriteDecimal2D:		pshs	a,b,x,y,u
 					;lsra
 					;lsra                        ;	Extract higher digit from bcd byte.
 					;adda 	#'0'								
-					;lbsr	PutChar				;	A contents a character > '0'
+					;lbsr	PutChar				;	A contains a character greater than '0'
 					
 					;puls    a
 					;anda 	#$0F				;	Extract lower digit.
@@ -2593,10 +2593,10 @@ _WriteDecimal2D1:	clr 	,x+					;	Clear the 4-byte buffer.
 					rts
 					
 ;	----------------------------------------------------------------------------------------------------
-;	Write on the terminal, the content of the buffer (4-bytes) pointed by X
-;	Print double number (including leading zeros)  pointed to by X.
-;	Number at that location is destroyed by the process 
-;   Works ONLY WITH X POINTING RAM ZONE !!
+;	Write the 4-byte buffer pointed to by X to the terminal
+;	Print the number, including leading zeros
+;	The value at that location is destroyed by this routine
+;   X must point to RAM
 
 WriteDecimalBytes:	pshs	a,b,x,y,u
 							
@@ -2605,7 +2605,7 @@ WriteDecimalBytes:	pshs	a,b,x,y,u
         			ldx 	#bcdbuf             ;	Traverse 5-byte buffer.
 					ldb		#5
 					stb		save1_reg8bits
-					clr		save3_reg8bits		;	count of digit printed
+					clr		save3_reg8bits		;	Number of digits printed
 				
 					ldb		#'0'				;	set '0' to say previous BCD was '0'
 pdloop:				lda 	,x+
@@ -2614,20 +2614,20 @@ pdloop:				lda 	,x+
 					lsra
 					lsra
 					lsra
-					lsra                        ;	Extract higher digit from bcd byte.
+					lsra                        ;	Extract the high digit from the BCD byte
 
 					adda 	#'0'				
 					cmpa	#'0'
-					beq		_WriteDecimalByte1	;	A contents the '0' to display
+					beq		_WriteDecimalByte1	;	A contains '0', which should be displayed
 					
-					lbsr	PutChar				;	A contents a character > '0'
+					lbsr	PutChar				;	A contains a character greater than '0'
 					inc		save3_reg8bits
-					tfr		a,b					;	Memorize the new previous is not '0'
+					tfr		a,b					;	Remember the new non-zero digit
 					bra		_WriteDecimalByte2
 					
-_WriteDecimalByte1:	cmpb	#'0'				;	If B contents '0', previous char was '0' too. Not display A
+_WriteDecimalByte1:	cmpb	#'0'				;	If B contains '0', the previous character was also '0'; do not display A
 					beq		_WriteDecimalByte2				
-					lbsr     PutChar			;	Display the '0' in A, because previous char was not '0'
+					lbsr     PutChar			;	Display '0' in A because the previous character was not '0'
 					inc		save3_reg8bits
 						
 _WriteDecimalByte2: puls    a
@@ -2638,14 +2638,14 @@ _WriteDecimalByte2: puls    a
                     beq     _WriteDecimalByte3
 					
 					lbsr 	PutChar
-					tfr		a,b					;	FIX 
+					tfr		a,b					;	Save the current digit
 					inc		save3_reg8bits
 					
                     bra     _WriteDecimalByte4
 
-_WriteDecimalByte3: cmpb	#'0'				;	If B contents '0', previous char was '0' too. Not display A
+_WriteDecimalByte3: cmpb	#'0'				;	If B contains '0', the previous character was also '0'; do not display A
 					beq		_WriteDecimalByte4				
-					lbsr     PutChar			;	Display the '0' in A, because previous char was not '0'
+					lbsr     PutChar			;	Display '0' in A because the previous character was not '0'
 					inc		save3_reg8bits
 
 _WriteDecimalByte4:	dec	 	save1_reg8bits				
@@ -2658,12 +2658,12 @@ _WriteDecimalByte4:	dec	 	save1_reg8bits
 					;sta		2,x
 					;sta		3,x
 							
-					lda		save3_reg8bits		;	how many digit printed
-					cmpa	#0					;	Zero ?
-					bne		_WriteDecimalByte7	;	no, >= 1
+					lda		save3_reg8bits		;	Number of digits printed
+					cmpa	#0					;	No digits printed?
+					bne		_WriteDecimalByte7	;	No; at least one digit was printed
 					
 					lda		#'0'
-					lbsr     PutChar			;	Print at least one Zero 
+					lbsr     PutChar			;	Print at least one zero
 						
 _WriteDecimalByte7:	lda 	#4	
                     leax    -4,x
@@ -2677,26 +2677,26 @@ _WriteDecimalByte8:	clr 	,x+					;	Clear the 4-byte buffer.
 					rts
 					
 ;	----------------------------------------------------------------------------------------------------
-;	Convert 4-byte number pointed to by X to 5-byte (10 digit) bcd.
+;	Convert the 4-byte number pointed to by X to 5-byte (10-digit) BCD
 
 bin2bcd:			ldu 	#bcdbuf
 
 					ldb 	#5				
-bbclr:				clr 	,u+				;Clear the 5-byte bcd buffer.
+bbclr:				clr 	,u+				;Clear the 5-byte BCD buffer
 					decb
 					bne 	bbclr
 					
-					ldb 	#4				;traverse 4 bytes of bin number 
+					ldb 	#4				;Process the 4-byte binary number
 					stb 	save1_reg8bits
 					
-bbloop:				ldb 	#8				;and 8 bits of each byte. (msb to lsb)
+bbloop:				ldb 	#8				;Process each byte from most significant bit to least significant bit
 					stb 	save2_reg8bits
 bbl1:				rol 	,x				;Extract next bit from binary number.
 
 					ldb 	#5
 					ldu 	#bcdbuf+5
-bbl2:				lda 	,-u				;multiply bcd number by 2 and add extracted bit
-					adca 	,u				;into it. 
+bbl2:				lda 	,-u				;Multiply the BCD value by 2 and add the extracted bit
+					adca 	,u				;Add the extracted bit
 					daa
 					sta 	,u
 					
@@ -2713,7 +2713,7 @@ bbl2:				lda 	,-u				;multiply bcd number by 2 and add extracted bit
 					rts
 	
 ;	----------------------------------------------------------------------------------------------------
-; send to the UART the content of register A
+; Send the contents of register A to the UART
 PutChar				pshs	a
 _PutChar1			lda		Uart
 					bita	#$02
@@ -2723,28 +2723,28 @@ _PutChar1			lda		Uart
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
-; Wait and get from the Uart a new char in register A
+; Wait for a new character from the UART and return it in register A
 GetCharUntil:		lda		Uart
 					bita	#$01
 					beq		GetCharUntil
 					
-                    lda		UartRDR                 ;   read the char
+                    lda		UartRDR                 ;   Read the character
                     
-                    cmpa    #'a'                    ;   is the char >= 'a' ?
-                    bge     _GetCharUntil1          ;   yes
+                    cmpa    #'a'                    ;   Is the character >= 'a'?
+                    bge     _GetCharUntil1          ;   Yes
                     bra     GetCharUntilEnd
                         
-_GetCharUntil1:     cmpa    #'z'                    ;   is the char <= 'z'
-                    ble     _GetCharUntil2          ;   yes
+_GetCharUntil1:     cmpa    #'z'                    ;   Is the character <= 'z'?
+                    ble     _GetCharUntil2          ;   Yes
                     bra     GetCharUntilEnd
                     
-_GetCharUntil2:     suba    #32                     ;   usbstract 32 to have uppercase
+_GetCharUntil2:     suba    #32                     ;   Subtract 32 to convert to uppercase
                     
 GetCharUntilEnd:	rts
 
 ;	----------------------------------------------------------------------------------------------------
-; Try to get from the Uart a new char in register A 
-;	CCR.Z = 1 if new char
+; Try to get a new character from the UART and return it in register A
+;	CCR.Z = 1 if a new character is available
 
 GetChar:			lda		Uart				
 					bita	#$01
@@ -2758,21 +2758,21 @@ GetCharFailed:		andcc	#$FB					;	clear bit Z
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
-;;; read hex digits from the string in X into a 16-bit integer
-;;; stops after the first invalid character
-;;; arguments:	string pointer in X
-;;; returns:	value in D
-;;; destroys:	X advanced
+;;; Read hexadecimal digits from the string in X into a 16-bit integer
+;;; Stop at the first invalid character
+;;; Input: string pointer in X
+;;; Returns: value in D
+;;; X is advanced
 ReadHexFromString:	ldd		#$0000
-					pshs	d			;	temporary result is on stack
-readhexdigit:		ldb		,x+			;	get a character
-					cmpb	#'0'		;	is it a decimal digit?
+					pshs	d			;	Temporary result is on the stack
+readhexdigit:		ldb		,x+			;	Get a character
+					cmpb	#'0'		;	Is it a decimal digit?
 					blo		nothex
 					cmpb	#'9'
 					bhi		testaf
-					subb	#'0'		;	it's a decimal digit
-					bra		addhexdigit	;	we're good
-testaf:				cmpb	#'A'		;	is it between A and F?
+					subb	#'0'		;	It is a decimal digit
+					bra		addhexdigit	;	Continue with this digit
+testaf:				cmpb	#'A'		;	Is it between A and F?
 					blo		nothex
 					cmpb	#'F'
 					bhi		testaflower
@@ -2783,7 +2783,7 @@ testaflower:		cmpb	#'a'
 					cmpb	#'f'
 					bhi		nothex
 					subb	#87
-addhexdigit:		lsl		1,s		;	multiply temporary by 16
+addhexdigit:		lsl		1,s		;	Multiply the temporary value by 16
 					rol		,s
 					lsl		1,s
 					rol		,s
@@ -2791,12 +2791,12 @@ addhexdigit:		lsl		1,s		;	multiply temporary by 16
 					rol		,s
 					lsl		1,s
 					rol		,s
-					orb		1,s			;	or digit into lower nibble
+					orb		1,s			;	Add the digit to the low nibble
 					stb		1,s
 					bra		readhexdigit
-nothex:				leax	-1,x		;	back up x
-					puls	d			;	pop result into D
-					andcc	#$FD		;	clear V
+nothex:				leax	-1,x		;	Back up X
+					puls	d			;	Restore the result in D
+					andcc	#$FD		;	Clear V
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
@@ -2952,10 +2952,10 @@ MemTestProgress:
                     bra     _MemTestProgressOutput
 
 _MemTestProgressClassic:
-                    ; Mode classique : affichage séquentiel à gauche
+                    ; Classic mode: display sequentially from the left
 
 _MemTestProgressOutput:
-                    ; Nombre de caractères à afficher
+                    ; Number of characters to display
                     lda     MemTestStepIndex
                     bita    #1
                     bne     _MemTestProgress2
@@ -2996,22 +2996,22 @@ _GetHexDigitEnd:	anda	#$0F
 					rts
 					
 ;	----------------------------------------------------------------------------------------------------
-;	Load code from text hex. file on serial port
-;	Y = start address
-LoadCodeSerial:		bsr		GetHexDigit							;	first byte MSB for length 
+;	Load code from a hexadecimal text file over the serial port
+;	Y = destination address
+LoadCodeSerial:		bsr		GetHexDigit							;	First byte: high nibble of length
 					lsla
 					lsla
 					lsla
 					lsla
-					sta		save1_reg8bits						;	save 
+					sta		save1_reg8bits						;	Save the high nibble
 					
-					bsr		GetHexDigit							;	first byte LSB for length
+					bsr		GetHexDigit							;	First byte: low nibble of length
 					ora		save1_reg8bits
-					sta		save1_reg8bits						;	save 
+					sta		save1_reg8bits						;	Save the low nibble
 					
                     lbsr    WriteHexByte
 
-					bsr		GetHexDigit							;	second byte MSB for length 
+					bsr		GetHexDigit							;	Second byte: high nibble of length
 					lsla
 					lsla
 					lsla
@@ -3019,7 +3019,7 @@ LoadCodeSerial:		bsr		GetHexDigit							;	first byte MSB for length
 					sta		save2_reg8bits						;	save 
 					
                     
-					bsr		GetHexDigit							;	second byte LSB for length
+					bsr		GetHexDigit							;	Second byte: low nibble of length
 					ora		save2_reg8bits
 					
                     lbsr    WriteHexByte
@@ -3032,14 +3032,14 @@ LoadCodeSerial:		bsr		GetHexDigit							;	first byte MSB for length
 _LoadCodeSerial1:	cmpx	#$0000
 					beq		_LoadCodeSerial2
 					
-					bsr		GetHexDigit							;	first byte MSB for byte data 
+					bsr		GetHexDigit							;	Data byte: high nibble
 					lsla
 					lsla
 					lsla
 					lsla
 					sta		save1_reg8bits						;	save 
 					
-					bsr		GetHexDigit							;	first byte LSB for byte data 
+					bsr		GetHexDigit							;	Data byte: low nibble
 					ora		save1_reg8bits						;	Now A content the complete byte
 					
                     lbsr    WriteHexByte
@@ -3055,7 +3055,7 @@ _LoadCodeSerial2:	ldx		#STRNewLine
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
-;	SWI Software Interrupt: Display registers on Console
+;	SWI software interrupt: display registers on the console
 
 Vector_swi:			ldx		#system_sw1
 					lbsr	WriteString
@@ -3116,7 +3116,7 @@ STRVT100Title:		fcc 	"ALIX-32 MONITOR"
 STRVT100Subtitle:	fcc 	"VT-100 TERMINAL"
 					fcc 	"\0"
 
-STRVT100HelpInfo:	fcc 	"HELP available\0"
+STRVT100HelpInfo:	fcc 	"Type HELP for commands\0"
 
 ;	----------------------------------------------------------------------------------------------------
 ; VT-100 HELP strings
@@ -3161,7 +3161,7 @@ STRSystemStart:
                     fcc     "( o.o )   RAM detected: "
 					fcc 	"\0"
 STRStartupHelp:
-                    fcc     " > ^ <    HELP available\015\012\0"
+                    fcc     " > ^ <    Type HELP for commands\015\012\0"
 
 ;	----------------------------------------------------------------------------------------------------
 STRPromptCLI		fcc		"CLI>\0"
@@ -3173,14 +3173,14 @@ STRMemCalculated	fcc		"End of memory: $\0"
 STRMemSize1			fcc 	"Available: \0"
 STRMemSize2			fcc 	" bytes\015\012\0"
 STRVersion			fcc		"Alix Version: \0"
-STRDiagCartOk		fcc		"DiagCardridge inserted\015\012\0"
-STRAutCartOk		fcc		"AutoCardridge inserted\015\012\0"
-STRAppCartOk		fcc		"AppCardridge inserted\015\012\0"
-STRMemTest			fcc 	"Test running...\015\012\0"
+STRDiagCartOk		fcc		"Diagnostic cartridge inserted.\015\012\0"
+STRAutCartOk		fcc		"Automatic cartridge inserted.\015\012\0"
+STRAppCartOk		fcc		"Application cartridge inserted.\015\012\0"
+STRMemTest			fcc 	"Memory test running...\015\012\0"
 STRList				fcc		"List of applications:\015\012\0"
-STRListFailed		fcc		"No application cardridge\015\012\0"
+STRListFailed		fcc		"No application cartridge inserted.\015\012\0"
 STRCountApp			fcc		"Count: \0"
-STRLoading			fcc		"Loading: at $\0"
+STRLoading			fcc		"Loading at $\0"
 STRVT100On          fcc 	"ON\0"
 STRVT100Off         fcc 	"OFF\0"
 ;	----------------------------------------------------------------------------------------------------
@@ -3191,11 +3191,11 @@ STRVT100DumpTitle:
 STRDumpContinuePrompt:
                     fcc 	"SPACE: CONTINUE  Q: QUIT\0"
 STRTicRequiresVT100:
-                    fcc     "TICTACTOE requires VT100 mode\015\012\0"
+                    fcc     "TICTACTOE requires VT100 mode.\015\012\0"
 STRVT100TicTitle:
                     fcc     "ALIX-32 MONITOR - TIC-TAC-TOE\0"
 STRVT100TicInstructions:
-                    fcc     "U/L/R/D MOVE  ENTER PLACES X  Q: QUIT\0"
+                    fcc     "U/L/R/D: MOVE  ENTER: PLACE X  Q: QUIT\0"
 STRVT100TicBoardRow:
                     fcc     "     |     |     \0"
 STRVT100TicBoardSeparator:
@@ -3231,41 +3231,41 @@ STRVT100MemTestPassed:
 STRVT100MemTestFailed:
                     fcc 	"MEMORY TEST FAILED\0"
 ;	----------------------------------------------------------------------------------------------------
-STRSorry            fcc		"Sorry ?\015\012\0"
-STRSyntErr       	fcc		"Error\015\012\0"
-STRHow				fcc		"How ?\015\012\0"
-STRWhat				fcc		"What ?\015\012\0"
-STRFailed			fcc		"Failed\015\012\0"
+STRSorry            fcc		"Unknown command.\015\012\0"
+STRSyntErr       	fcc		"Syntax error.\015\012\0"
+STRHow				fcc		"Invalid bit number (0-7).\015\012\0"
+STRWhat				fcc		"Invalid input.\015\012\0"
+STRFailed			fcc		"Memory test failed.\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
-system_irq			fcc		"IRQ !015\012\0"
-system_firq			fcc		"FIRQ !\015\012\0"
-system_nmi			fcc		"NMI !\015\012\0"
-system_sw1			fcc		"SW1 !\015\012\0"
-system_sw2			fcc		"SW2 !\015\012\0"
-system_sw3			fcc		"SW3 !\015\012\0"
+system_irq			fcc		"IRQ!\015\012\0"
+system_firq			fcc		"FIRQ!\015\012\0"
+system_nmi			fcc		"NMI!\015\012\0"
+system_sw1			fcc		"SW1 interrupt.\015\012\0"
+system_sw2			fcc		"SW2 interrupt.\015\012\0"
+system_sw3			fcc		"SW3 interrupt.\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Classic terminal mode HELP
-STRHelp				fcc 	"HELP/? : Commands list\015\012"
-                    fcc 	"CLS    : CLear Screen\015\012"
-					fcc		"VER    : VERsion\015\012"
-					fcc		"MEMSIZE: Memory size\015\012"
-					fcc		"LIST   : LIST contents of App Cartridge\015\012"
-					fcc 	"RUN    : RUN <AE> Run a program\015\012"
-					fcc 	"LOAD   : LOAD <AE> Load a program\015\012"
-					fcc		"PEEK   : READ <AE>\015\012"
-					fcc		"POKE   : WRITE <byte>,<AE>\015\012"
-					fcc		"DUMP   : DUMP <byte>,<AE>\015\012"
-					fcc		"COPY   : COPY <byte>,<SAE>,<DAE>\015\012"
-					fcc		"ORI    : ORI <mask>,<AE>\015\012"
-					fcc		"ANDI   : ANDI <mask>,<AE>\015\012"
-					fcc		"BSET   : BSET [0-7],<AE>\015\012"
-					fcc		"BCLR   : BCLR [0-7],<AE>\015\012"
-					fcc		"SETPIA : PIA set A/B,[I/O]\015\012"
-					fcc		"RDPIA  : PIA Read A/B\015\012"
-					fcc		"WRPIA  : PIA Write <byte>,A/B\015\012"
-					fcc		"SW1/2/3: SW interrupt\015\012"
-					fcc		"MEMTEST: MEMory TEST\015\012"
-					fcc		"VT100  : VT100 ON or OFF\015\012"
+STRHelp				fcc 	"HELP/? : List available commands\015\012"
+                    fcc 	"CLS    : Clear the screen\015\012"
+					fcc		"VER    : Display the monitor version\015\012"
+					fcc		"MEMSIZE: Display available memory\015\012"
+					fcc		"LIST   : List application cartridge contents\015\012"
+					fcc 	"RUN <address> : Run the program at this address\015\012"
+					fcc		"LOAD <address>: Load a program at this address\015\012"
+					fcc		"PEEK <address>: Display the byte at this address\015\012"
+					fcc		"POKE <byte>,<address>: Write a byte to an address\015\012"
+					fcc		"DUMP <count>,<address>: Display <count> bytes from <address>\015\012"
+					fcc		"COPY <count>,<source>,<destination>: Copy <count> bytes from source to destination\015\012"
+					fcc		"ORI <mask>,<address>: Set bits using an OR mask\015\012"
+					fcc		"ANDI <mask>,<address>: Apply an AND mask to the value\015\012"
+					fcc		"BSET <bit>,<address>: Set bit 0-7 at an address\015\012"
+					fcc		"BCLR <bit>,<address>: Clear bit 0-7 at an address\015\012"
+					fcc		"SETPIA <A/B>,<I/O>: Set PIA port direction\015\012"
+					fcc		"RDPIA <A/B>: Read a PIA port\015\012"
+					fcc		"WRPIA <byte>,<A/B>: Write to a PIA port\015\012"
+					fcc		"SW1/2/3: Trigger a software interrupt\015\012"
+					fcc		"MEMTEST: Test memory\015\012"
+					fcc		"VT100  : Enable or disable VT100 mode\015\012"
 					fcc 	"\0"
 
 ;	----------------------------------------------------------------------------------------------------
@@ -3390,12 +3390,12 @@ Vectors:
 
 ;	----------------------------------------------------------------------------------------------------
 ; 
-; Addresse..........Size..........Signal CS.........Peripheral
+; Address...........Size..........Signal CS.........Peripheral
 ; 
 ; $0000 - $7FFF.....32 KB......../CSRAM.............RAM
 ; $8000 - $BBFF.....15 KB........Not decoded (*)
 ; $BC00 - $BC0F.....16 bytes...../CSUSB.............UART-1 USB
-; $BC10 - $BC1F.....16 bytes...../CSC64.............UART-2 Optionnal
+; $BC10 - $BC1F.....16 bytes...../CSC64.............UART-2 Optional
 ; $BC20 - $BC2F.....16 bytes...../CSPIA.............PIA
 ; $BC30 - $BC3F.....16 bytes...../CSPTM.............PTM
 ; $BC40 - $BEFF.....704 bytes....Not decoded
@@ -3405,7 +3405,7 @@ Vectors:
 ; $BFC0 - $BFFF.....64 bytes...../CSFREE3...........Free 3
 ; $C000 - $FFFF.....16 KB......../CSROM.............ROM
 ; 
-; (*) Will be partially decoded with a second GAL and a monitor ready to use a part of this space for cardridge.
+; (*) A second GAL will partially decode this area, allowing the monitor to use part of it for a cartridge.
 ; 
 ; FFFF +----------------------+
 ;      |        ROM           |
@@ -3429,7 +3429,7 @@ Vectors:
 ; BC30 +----------------------+
 ;      | PIA    /CSPIA        |  PIA 6821
 ; BC20 +----------------------+
-;      | C64    /CSC64        |  UART 6850 2 Optionnal.
+;      | C64    /CSC64        |  UART 6850 2 (optional)
 ; BC10 +----------------------+
 ;      | USB    /CSUSB        |  UART 6850 1
 ; BC00 +----------------------+
@@ -3442,7 +3442,7 @@ Vectors:
 ;      +----------------------+
 ; 
 ; 
-; ## Extend memory map with cardridge
+; ## Extend the memory map with a cartridge
 ; 
 ;      ...
 ;      |                      |
@@ -3453,7 +3453,7 @@ Vectors:
 ; 9000 |   Not decoded        |
 ;      +----------------------+
 ; 8FFF |                      |
-;      |     CARDRIDGE        |  CARD 4Kb added
+;      |     CARTRIDGE        |  4 KB cartridge
 ; 8000 |                      |
 ; 7FFF +----------------------+
 ;      |                      |
