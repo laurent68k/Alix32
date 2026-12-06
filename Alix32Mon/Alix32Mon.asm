@@ -2121,9 +2121,15 @@ VT100_DisplayHelp:
                     ldx     #STRHelpTerminalCmd
                     lbsr    VT100_WriteAt
 
-                    lda     #14
-                    ldb     #2
-                    ldx     #STRHelpTerminalGame
+                    ; GAMES - right column
+                    lda     #12
+                    ldb     #42
+                    ldx     #STRHelpGames
+                    lbsr    VT100_WriteReverseAt
+
+                    lda     #13
+                    ldb     #42
+                    ldx     #STRHelpGamesCmd
                     lbsr    VT100_WriteAt
 
                     ; Command prompt
@@ -3137,7 +3143,9 @@ STRHelpTerminal:	fcc 	"TERMINAL                            "
 					fcc 	"\0"
 
 STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
-STRHelpTerminalGame:fcc 	"TICTACTOE\0"
+STRHelpGames:		fcc 	"GAMES                               "
+					fcc 	"\0"
+STRHelpGamesCmd:	fcc 	"TICTACTOE\0"
 ;	----------------------------------------------------------------------------------------------------
 STRVT100BlankLine:
                     fcc 	"                                                                                "
