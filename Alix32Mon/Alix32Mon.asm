@@ -7,7 +7,7 @@
 ;	Author:		Laurent Favard
 ;	Contact:	laurent68k@gmail.com
 ;
-;	Asemble me: ./i6809asm Alix32Mon.asm -bin
+;	Asemble me: ./i6809asm Alix32Mon.asm -bin -l -hxt
 ;
 ;	CCR:	7 6 5 4 3 2 1 0
 ;			E F H I N Z V C
@@ -151,6 +151,16 @@ MemTestStep         rmb 2      ; Taille d'un intervalle
 MemTestCells        rmb 1      ; Nombre de caractères déjà affichés
 MemTestStepIndex    rmb 1      ; Nombre de mises à jour effectuées
 MemTestCharCount    rmb 1      ; Nombre de caractères à afficher
+TicBoard            rmb 9
+TicCursor           rmb 1
+TicIndex            rmb 1
+TicRow              rmb 1
+TicColumn           rmb 1
+TicSymbol           rmb 1
+TicStatus           rmb 1
+TicPlayer           rmb 1
+TicMove             rmb 1
+TicScanCount        rmb 1
 ;	----------------------------------------------------------------------------------------------------
 ;	Start of System ROM
 
@@ -1494,6 +1504,507 @@ MemTestDisplay:
                     lbsr    VT100_WriteAt
 
                     rts
+
+; Play tic-tac-toe against the monitor in VT100 mode
+mnTicTacToe:
+                    tst     VT100Mode
+                    bne     _mnTicTacToeStart
+                    ldx     #STRTicRequiresVT100
+                    lbsr    WriteString
+                    lbra    Mainloop
+
+_mnTicTacToeStart:
+                    ldx     #TicBoard
+                    ldb     #9
+_mnTicTacToeClearBoard:
+                    clr     ,x
+                    leax    1,x
+                    decb
+                    bne     _mnTicTacToeClearBoard
+
+                    lda     #4
+                    sta     TicCursor
+                    clr     TicStatus
+
+_mnTicTacToeLoop:
+                    lbsr    VT100_TicTacToeDisplay
+                    lbsr    VT100_TicTacToeReadKey
+
+                    cmpa    #1
+                    beq     _mnTicTacToeUp
+                    cmpa    #2
+                    beq     _mnTicTacToeDown
+                    cmpa    #3
+                    beq     _mnTicTacToeLeft
+                    cmpa    #4
+                    beq     _mnTicTacToeRight
+                    cmpa    #5
+                    beq     _mnTicTacToeQuit
+                    cmpa    #$0D
+                    beq     _mnTicTacToePlace
+                    lbra    _mnTicTacToeLoop
+
+_mnTicTacToeQuit:
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbra    Mainloop
+
+_mnTicTacToeUp:
+                    lda     TicCursor
+                    cmpa    #3
+                    bhs     _mnTicTacToeUpMove
+                    lbra    _mnTicTacToeLoop
+_mnTicTacToeUpMove:
+                    suba    #3
+                    sta     TicCursor
+                    lbra    _mnTicTacToeLoop
+
+_mnTicTacToeDown:
+                    lda     TicCursor
+                    cmpa    #6
+                    blo     _mnTicTacToeDownMove
+                    lbra    _mnTicTacToeLoop
+_mnTicTacToeDownMove:
+                    adda    #3
+                    sta     TicCursor
+                    lbra    _mnTicTacToeLoop
+
+_mnTicTacToeLeft:
+                    lda     TicCursor
+                    cmpa    #0
+                    beq     _mnTicTacToeLeftDone
+                    cmpa    #3
+                    beq     _mnTicTacToeLeftDone
+                    cmpa    #6
+                    beq     _mnTicTacToeLeftDone
+                    deca
+                    sta     TicCursor
+_mnTicTacToeLeftDone:
+                    lbra    _mnTicTacToeLoop
+
+_mnTicTacToeRight:
+                    lda     TicCursor
+                    cmpa    #2
+                    beq     _mnTicTacToeRightDone
+                    cmpa    #5
+                    beq     _mnTicTacToeRightDone
+                    cmpa    #8
+                    beq     _mnTicTacToeRightDone
+                    inca
+                    sta     TicCursor
+_mnTicTacToeRightDone:
+                    lbra    _mnTicTacToeLoop
+
+_mnTicTacToePlace:
+                    ldx     #TicBoard
+                    ldb     TicCursor
+                    abx
+                    tst     ,x
+                    lbne    _mnTicTacToeLoop
+
+                    lda     #1
+                    sta     ,x
+                    lbsr    TicCheckWin
+                    cmpa    #0
+                    beq     _mnTicTacToeCheckDrawX
+                    lda     #1
+                    sta     TicStatus
+                    lbra    _mnTicTacToeFinished
+
+_mnTicTacToeCheckDrawX:
+                    lbsr    TicCheckDraw
+                    cmpa    #0
+                    beq     _mnTicTacToeAlixMove
+                    lda     #3
+                    sta     TicStatus
+                    lbra    _mnTicTacToeFinished
+
+_mnTicTacToeAlixMove:
+                    lbsr    TicChooseMove
+                    lda     #2
+                    lbsr    TicCheckWin
+                    cmpa    #0
+                    beq     _mnTicTacToeCheckDrawO
+                    lda     #2
+                    sta     TicStatus
+                    lbra    _mnTicTacToeFinished
+
+_mnTicTacToeCheckDrawO:
+                    lbsr    TicCheckDraw
+                    cmpa    #0
+                    lbeq    _mnTicTacToeLoop
+                    lda     #3
+                    sta     TicStatus
+
+_mnTicTacToeFinished:
+                    lbsr    VT100_TicTacToeDisplay
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbra    Mainloop
+
+; Return A = 1..5 for up/down/left/right/quit, $0D for Enter, or 0 otherwise.
+VT100_TicTacToeReadKey:
+                    lbsr    GetCharUntil
+                    cmpa    #'U'
+                    beq     _TicTacToeKeyUp
+                    cmpa    #'D'
+                    beq     _TicTacToeKeyDown
+                    cmpa    #'L'
+                    beq     _TicTacToeKeyLeft
+                    cmpa    #'R'
+                    beq     _TicTacToeKeyRight
+                    cmpa    #'Q'
+                    beq     _TicTacToeKeyQuit
+                    cmpa    #$0D
+                    beq     _TicTacToeKeyEnter
+                    cmpa    #$0A
+                    beq     _TicTacToeKeyEnter
+                    clra
+                    rts
+
+_TicTacToeKeyUp:
+                    lda     #1
+                    rts
+_TicTacToeKeyDown:
+                    lda     #2
+                    rts
+_TicTacToeKeyLeft:
+                    lda     #3
+                    rts
+_TicTacToeKeyRight:
+                    lda     #4
+                    rts
+_TicTacToeKeyQuit:
+                    lda     #5
+                    rts
+_TicTacToeKeyEnter:
+                    lda     #$0D
+                    rts
+
+VT100_TicTacToeDisplay:
+                    lbsr    VT100_ClearScreen
+                    lbsr    VT100_ReverseOn
+                    lda     #0
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100BlankLine
+                    lbsr    WriteString
+                    lda     #0
+                    ldb     #25
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100TicTitle
+                    lbsr    WriteString
+                    lbsr    VT100_ReverseOff
+
+                    lda     #2
+                    ldb     #21
+                    ldx     #STRVT100TicInstructions
+                    lbsr    VT100_WriteAt
+
+                    lda     #6
+                    ldb     #31
+                    ldx     #STRVT100TicBoardRow
+                    lbsr    VT100_WriteAt
+                    lda     #7
+                    ldb     #31
+                    ldx     #STRVT100TicBoardSeparator
+                    lbsr    VT100_WriteAt
+                    lda     #9
+                    ldb     #31
+                    ldx     #STRVT100TicBoardRow
+                    lbsr    VT100_WriteAt
+                    lda     #10
+                    ldb     #31
+                    ldx     #STRVT100TicBoardSeparator
+                    lbsr    VT100_WriteAt
+                    lda     #12
+                    ldb     #31
+                    ldx     #STRVT100TicBoardRow
+                    lbsr    VT100_WriteAt
+
+                    clr     TicIndex
+                    lda     #6
+                    sta     TicRow
+                    lda     #33
+                    sta     TicColumn
+
+_TicTacToeDisplayCell:
+                    lda     TicRow
+                    ldb     TicColumn
+                    lbsr    VT100_CursorPosition
+                    ldx     #TicBoard
+                    ldb     TicIndex
+                    abx
+                    lda     ,x
+                    cmpa    #1
+                    beq     _TicTacToeDisplayX
+                    cmpa    #2
+                    beq     _TicTacToeDisplayO
+                    lda     #' '
+                    bra     _TicTacToeStoreSymbol
+_TicTacToeDisplayX:
+                    lda     #'X'
+                    bra     _TicTacToeStoreSymbol
+_TicTacToeDisplayO:
+                    lda     #'O'
+_TicTacToeStoreSymbol:
+                    sta     TicSymbol
+                    lda     TicIndex
+                    cmpa    TicCursor
+                    bne     _TicTacToeDisplayUnselected
+                    lbsr    VT100_ReverseOn
+                    lda     TicSymbol
+                    lbsr    PutChar
+                    lbsr    VT100_ReverseOff
+                    bra     _TicTacToeDisplayNext
+_TicTacToeDisplayUnselected:
+                    lda     TicSymbol
+                    lbsr    PutChar
+
+_TicTacToeDisplayNext:
+                    inc     TicIndex
+                    lda     TicIndex
+                    cmpa    #9
+                    beq     _TicTacToeDisplayStatus
+                    cmpa    #3
+                    beq     _TicTacToeDisplayNextRow
+                    cmpa    #6
+                    beq     _TicTacToeDisplayNextRow
+                    lda     TicColumn
+                    adda    #6
+                    sta     TicColumn
+                    bra     _TicTacToeDisplayCell
+
+_TicTacToeDisplayNextRow:
+                    lda     #33
+                    sta     TicColumn
+                    lda     TicRow
+                    adda    #3
+                    sta     TicRow
+                    bra     _TicTacToeDisplayCell
+
+_TicTacToeDisplayStatus:
+                    lda     TicStatus
+                    cmpa    #1
+                    beq     _TicTacToeDisplayXWin
+                    cmpa    #2
+                    beq     _TicTacToeDisplayOWin
+                    cmpa    #3
+                    beq     _TicTacToeDisplayDraw
+                    ldx     #STRVT100TicYourTurn
+                    bra     _TicTacToeDisplayStatusText
+_TicTacToeDisplayXWin:
+                    ldx     #STRVT100TicXWin
+                    bra     _TicTacToeDisplayStatusText
+_TicTacToeDisplayOWin:
+                    ldx     #STRVT100TicOWin
+                    bra     _TicTacToeDisplayStatusText
+_TicTacToeDisplayDraw:
+                    ldx     #STRVT100TicDraw
+_TicTacToeDisplayStatusText:
+                    lda     #16
+                    ldb     #30
+                    lbsr    VT100_WriteAt
+                    rts
+
+; Input A = player (1 = X, 2 = O); returns A = 1 if that player has won.
+TicCheckWin:
+                    sta     TicPlayer
+                    lda     TicBoard
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinRow1
+                    lda     TicBoard+1
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinRow1
+                    lda     TicBoard+2
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinRow1
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinRow1:
+                    lda     TicBoard+3
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinRow2
+                    lda     TicBoard+4
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinRow2
+                    lda     TicBoard+5
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinRow2
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinRow2:
+                    lda     TicBoard+6
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol0
+                    lda     TicBoard+7
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol0
+                    lda     TicBoard+8
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol0
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinCol0:
+                    lda     TicBoard
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol1
+                    lda     TicBoard+3
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol1
+                    lda     TicBoard+6
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol1
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinCol1:
+                    lda     TicBoard+1
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol2
+                    lda     TicBoard+4
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol2
+                    lda     TicBoard+7
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinCol2
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinCol2:
+                    lda     TicBoard+2
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinDiag0
+                    lda     TicBoard+5
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinDiag0
+                    lda     TicBoard+8
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinDiag0
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinDiag0:
+                    lda     TicBoard
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinDiag1
+                    lda     TicBoard+4
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinDiag1
+                    lda     TicBoard+8
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinDiag1
+                    lbra    _TicCheckWinFound
+
+_TicCheckWinDiag1:
+                    lda     TicBoard+2
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinMissed
+                    lda     TicBoard+4
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinMissed
+                    lda     TicBoard+6
+                    cmpa    TicPlayer
+                    bne     _TicCheckWinMissed
+
+_TicCheckWinFound:
+                    lda     #1
+                    rts
+_TicCheckWinMissed:
+                    clra
+                    rts
+
+; Returns A = 1 if all nine cells are occupied.
+TicCheckDraw:
+                    ldx     #TicBoard
+                    ldb     #9
+_TicCheckDrawCell:
+                    lda     ,x+
+                    cmpa    #0
+                    beq     _TicCheckDrawNo
+                    decb
+                    bne     _TicCheckDrawCell
+                    lda     #1
+                    rts
+_TicCheckDrawNo:
+                    clra
+                    rts
+
+; AlixMon wins if possible, otherwise blocks X, then prefers center and corners.
+TicChooseMove:
+                    lda     #2
+                    sta     TicPlayer
+                    lbsr    TicTryTacticalMove
+                    cmpa    #1
+                    beq     _TicChooseMoveDone
+
+                    lda     #1
+                    sta     TicPlayer
+                    lbsr    TicTryTacticalMove
+                    cmpa    #1
+                    beq     _TicChooseBlock
+                    lbra    _TicChooseFallbackStart
+
+_TicChooseBlock:
+                    ldx     #TicBoard
+                    ldb     TicMove
+                    abx
+                    lda     #2
+                    sta     ,x
+                    lbra    _TicChooseMoveDone
+
+_TicChooseFallbackStart:
+                    ldy     #TicMovePriority
+                    lda     #9
+                    sta     TicScanCount
+_TicChooseFallback:
+                    lda     ,y+
+                    sta     TicMove
+                    ldx     #TicBoard
+                    ldb     TicMove
+                    abx
+                    lda     ,x
+                    cmpa    #0
+                    beq     _TicChooseFallbackFound
+                    dec     TicScanCount
+                    bne     _TicChooseFallback
+                    clra
+                    rts
+_TicChooseFallbackFound:
+                    lda     #2
+                    sta     ,x
+_TicChooseMoveDone:
+                    lda     #1
+                    rts
+
+; Temporarily place TicPlayer in each empty cell and look for a winning move.
+TicTryTacticalMove:
+                    clrb
+_TicTryTacticalMoveCell:
+                    stb     TicMove
+                    ldx     #TicBoard
+                    abx
+                    lda     ,x
+                    bne     _TicTryTacticalMoveNext
+                    lda     TicPlayer
+                    sta     ,x
+                    lda     TicPlayer
+                    lbsr    TicCheckWin
+                    cmpa    #1
+                    beq     _TicTryTacticalMoveFound
+                    ldx     #TicBoard
+                    ldb     TicMove
+                    abx
+                    clr     ,x
+                    ldb     TicMove
+_TicTryTacticalMoveNext:
+                    incb
+                    cmpb    #9
+                    blo     _TicTryTacticalMoveCell
+                    clra
+                    rts
+_TicTryTacticalMoveFound:
+                    lda     #1
+                    rts
 ;	----------------------------------------------------------------------------------------------------
 ;	CLEAR Command
 mnClear:			tst     VT100Mode
@@ -1589,6 +2100,11 @@ VT100_DisplayHelp:
                     lda     #13
                     ldb     #2
                     ldx     #STRHelpTerminalCmd
+                    lbsr    VT100_WriteAt
+
+                    lda     #14
+                    ldb     #2
+                    ldx     #STRHelpTerminalGame
                     lbsr    VT100_WriteAt
 
                     ; Command prompt
@@ -2609,6 +3125,7 @@ STRHelpTerminal:
 					fcc 	"\0"
 
 STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
+STRHelpTerminalGame: fcc 	"TICTACTOE\0"
 ;	----------------------------------------------------------------------------------------------------
 STRVT100BlankLine:
                     fcc 	"                                                                                "
@@ -2648,6 +3165,26 @@ STRVT100DumpTitle:
                     fcc 	"ALIX-32 MONITOR - DUMP\0"
 STRDumpContinuePrompt:
                     fcc 	"SPACE: CONTINUE  Q: QUIT\0"
+STRTicRequiresVT100:
+                    fcc     "TICTACTOE requires VT100 mode\015\012\0"
+STRVT100TicTitle:
+                    fcc     "ALIX-32 MONITOR - TIC-TAC-TOE\0"
+STRVT100TicInstructions:
+                    fcc     "U/L/R/D MOVE  ENTER PLACES X  Q: QUIT\0"
+STRVT100TicBoardRow:
+                    fcc     "     |     |     \0"
+STRVT100TicBoardSeparator:
+                    fcc     "-----+-----+-----\0"
+STRVT100TicYourTurn:
+                    fcc     "YOUR TURN: X\0"
+STRVT100TicXWin:
+                    fcc     "YOU WIN!\0"
+STRVT100TicOWin:
+                    fcc     "ALIXMON WINS\0"
+STRVT100TicDraw:
+                    fcc     "DRAW\0"
+TicMovePriority:
+                    fcb     4,0,2,6,8,1,3,5,7
 STRDumpHeader:	
                     fcc 	"ADDRESS   00 01 02 03 04 05 06 07 "
                     fcc 	"08 09 0A 0B 0C 0D 0E 0F  ASCII"
@@ -2705,6 +3242,7 @@ STRHelp				fcc 	"HELP/? : Commands list\015\012"
 					fcc		"SW1/2/3: SW interrupt\015\012"
 					fcc		"MEMTEST: MEMory TEST\015\012"
 					fcc		"VT100  : VT100 ON or OFF\015\012"
+					fcc		"TICTACTOE: Play against AlixMon (VT100 only)\015\012"
 					fcc 	"\0"
 
 ;	----------------------------------------------------------------------------------------------------
@@ -2732,6 +3270,7 @@ CMDPIAWR			fcc		"WRPIA\0"
 CMDMemTest			fcc 	"MEMTEST\0"
 CMDLoad				fcc 	"LOAD\0"
 CMDVT100            fcc 	"VT100\0"
+CMDTicTacToe        fcc     "TICTACTOE\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Jmp table for CLI commands
 DispatchCommands	fdb 	CMDHelp
@@ -2782,6 +3321,8 @@ DispatchCommands	fdb 	CMDHelp
 					fdb		mnLoad
 					fdb     CMDVT100
                     fdb     mnVT100
+                    fdb     CMDTicTacToe
+                    fdb     mnTicTacToe
 					fdb		$0000						;	end of table
                     
 ;	----------------------------------------------------------------------------------------------------
