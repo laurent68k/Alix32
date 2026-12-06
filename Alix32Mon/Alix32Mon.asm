@@ -245,22 +245,7 @@ MemCheckEnd:
                     leax    -1,x						;	for 32Kb: $8000
                     stx  	RamTop         				;	for 32Kb: $7FFF
                     				
-					tfr		x,d
-					
-					ldx		#STRMemCalculated
-					lbsr	WriteString
-					
-					lbsr	WriteHexByte				;	print A
-					tfr		b,a
-					lbsr	WriteHexByte				;	print B
-					
-					ldx		#STRNewLine
-					lbsr	WriteString
-					
 					; Display detected RAM size in decimal
-
-					ldx     #STRRamDetected
-					lbsr    WriteString
 
 					; RamSize is a 16-bit value
 					ldd     RamSize
@@ -275,6 +260,9 @@ MemCheckEnd:
 					lbsr    WriteDecimalBytes
 
 					ldx     #STRMemSize2
+					lbsr    WriteString
+
+					ldx     #STRStartupHelp
 					lbsr    WriteString
 					
 					;	use the calculated RAM size to set the stacks to the good location
@@ -489,13 +477,13 @@ _mnVT100On:         leas    2,s                     ; discard saved X
 					lbsr    VT100_WriteAt
 
                     ; Help information
-                    lda     #3              ; Row 4
+                    lda     #3              ; Row 3
                     ldb     #0
                     ldx     #STRVT100HelpInfo
                     lbsr    VT100_WriteAt
 
                     ; Position cursor for command prompt
-                    lda     #6              ; Last row
+                    lda     #4              ; Last row
                     ldb     #0
                     lbsr    VT100_CursorPosition
 
@@ -1453,6 +1441,7 @@ _mnMemTestClassic:
 
 _mnMemTestRun:
                     lbsr    MemTest
+                    lbsr    MemTestDisplayMemoryEnd
 
                     ; En VT100, placer le prompt sur la dernière ligne
                     tst     VT100Mode
@@ -1464,6 +1453,30 @@ _mnMemTestRun:
 
 _mnMemTestReturn:
                     lbra    Mainloop
+
+MemTestDisplayMemoryEnd:
+                    tst     VT100Mode
+                    beq     _MemTestDisplayMemoryEndWrite
+
+                    lda     #12
+                    ldb     #32
+                    lbsr    VT100_CursorPosition
+
+_MemTestDisplayMemoryEndWrite:
+                    ldx     #STRMemCalculated
+                    lbsr    WriteString
+                    ldd     RamTop
+                    lbsr    WriteHexByte
+                    tfr     b,a
+                    lbsr    WriteHexByte
+
+                    tst     VT100Mode
+                    bne     _MemTestDisplayMemoryEndDone
+                    ldx     #STRNewLine
+                    lbsr    WriteString
+
+_MemTestDisplayMemoryEndDone:
+                    rts
 
 ; Display memory test screen
 
@@ -1505,7 +1518,8 @@ MemTestDisplay:
 
                     rts
 
-; Play tic-tac-toe against the monitor in VT100 mode
+;	----------------------------------------------------------------------------------------------------
+; TICTACTOE Command : Play tic-tac-toe against the monitor in VT100 mode
 mnTicTacToe:
                     tst     VT100Mode
                     bne     _mnTicTacToeStart
@@ -1794,19 +1808,24 @@ _TicTacToeDisplayStatus:
                     cmpa    #3
                     beq     _TicTacToeDisplayDraw
                     ldx     #STRVT100TicYourTurn
-                    bra     _TicTacToeDisplayStatusText
-_TicTacToeDisplayXWin:
-                    ldx     #STRVT100TicXWin
-                    bra     _TicTacToeDisplayStatusText
-_TicTacToeDisplayOWin:
-                    ldx     #STRVT100TicOWin
-                    bra     _TicTacToeDisplayStatusText
-_TicTacToeDisplayDraw:
-                    ldx     #STRVT100TicDraw
-_TicTacToeDisplayStatusText:
                     lda     #16
                     ldb     #30
                     lbsr    VT100_WriteAt
+                    rts
+_TicTacToeDisplayXWin:
+                    ldx     #STRVT100TicXWin
+                    ldb     #36
+                    bra     _TicTacToeDisplayResult
+_TicTacToeDisplayOWin:
+                    ldx     #STRVT100TicOWin
+                    ldb     #34
+                    bra     _TicTacToeDisplayResult
+_TicTacToeDisplayDraw:
+                    ldx     #STRVT100TicDraw
+                    ldb     #38
+_TicTacToeDisplayResult:
+                    lda     #14
+                    lbsr    VT100_WriteReverseAt
                     rts
 
 ; Input A = player (1 = X, 2 = O); returns A = 1 if that player has won.
@@ -3085,34 +3104,28 @@ Vector_reserved:
 ; --------------------------------------------------------------------
 ; VT-100 Welcome screen
 
-STRVT100Title:
-					fcc 	"ALIX-32 MONITOR"
+STRVT100Title:		fcc 	"ALIX-32 MONITOR"
 					fcc 	"\0"
 
-STRVT100Subtitle:
-					fcc 	"VT-100 TERMINAL"
+STRVT100Subtitle:	fcc 	"VT-100 TERMINAL"
 					fcc 	"\0"
 
-STRVT100HelpInfo:
-                	fcc 	"Type HELP for available commands\0"
+STRVT100HelpInfo:	fcc 	"HELP available\0"
 
 ;	----------------------------------------------------------------------------------------------------
 ; VT-100 HELP strings
 
 STRVT100HelpHeader: fcc 	"ALIX-32 MONITOR - HELP\0"
-STRHelpSystem:	
-					fcc 	"SYSTEM                              "
+STRHelpSystem:		fcc 	"SYSTEM                              "
 					fcc 	"\0"
 STRHelpSystemCmd:	fcc 	"HELP      CLS       VER      MEMSIZE\0"
 
-STRHelpMemory:
-					fcc 	"MEMORY                              "
+STRHelpMemory:		fcc 	"MEMORY                              "
 					fcc 	"\0"
 STRHelpMemoryCmd1:	fcc 	"PEEK      POKE      DUMP      COPY\0"
 STRHelpMemoryCmd2:	fcc 	"ORI       ANDI      BSET      BCLR\0"
 
-STRHelpPrograms:	
-					fcc 	"PROGRAMS                            "
+STRHelpPrograms:	fcc 	"PROGRAMS                            "
 					fcc 	"\0"
 STRHelpProgramsCmd:	fcc 	"LIST      RUN       LOAD\0"
 STRHelpHardware:	
@@ -3120,23 +3133,27 @@ STRHelpHardware:
 					fcc 	"\0"
 STRHelpHardwareCmd1:fcc 	"SETPIA    RDPIA     WRPIA\0"
 STRHelpHardwareCmd2:fcc 	"SW1       SW2       SW3      MEMTEST\0"
-STRHelpTerminal:	
-					fcc 	"TERMINAL                            "
+STRHelpTerminal:	fcc 	"TERMINAL                            "
 					fcc 	"\0"
 
 STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
-STRHelpTerminalGame: fcc 	"TICTACTOE\0"
+STRHelpTerminalGame:fcc 	"TICTACTOE\0"
 ;	----------------------------------------------------------------------------------------------------
 STRVT100BlankLine:
                     fcc 	"                                                                                "
                     fcb 	0
 ;	----------------------------------------------------------------------------------------------------
 
-STRSystemStart		fcc		"Alix32 Monitor - Favard L. 2012-2026\015\012"
-					fcc		"Type HELP\015\012"
+STRSystemStart:
+                    fcc     " /"
+                    fcb     $5C
+                    fcc     "_/"
+                    fcb     $5C
+                    fcc     "    Alix32 Monitor - Favard L. 2012-2026\015\012"
+                    fcc     "( o.o )   RAM detected: "
 					fcc 	"\0"
-STRRamDetected:	
-                	fcc 	"RAM detected: \0"
+STRStartupHelp:
+                    fcc     " > ^ <    HELP available\015\012\0"
 
 ;	----------------------------------------------------------------------------------------------------
 STRPromptCLI		fcc		"CLI>\0"
@@ -3147,7 +3164,7 @@ STRNewLine			fcc		"\015\012\0"
 STRMemCalculated	fcc		"End of memory: $\0"
 STRMemSize1			fcc 	"Available: \0"
 STRMemSize2			fcc 	" bytes\015\012\0"
-STRVersion			fcc		"Version: \0"
+STRVersion			fcc		"Alix Version: \0"
 STRDiagCartOk		fcc		"DiagCardridge inserted\015\012\0"
 STRAutCartOk		fcc		"AutoCardridge inserted\015\012\0"
 STRAppCartOk		fcc		"AppCardridge inserted\015\012\0"
@@ -3198,8 +3215,7 @@ STRVT100MemTestTitle:
 STRVT100MemTestLabel:
                     fcc 	"Memory test in progress...\0"
 
-STRVT100MemTestBar:
-                    fcc 	"[........................................]\0"
+STRVT100MemTestBar: fcc 	"[........................................]\0"
 
 STRVT100MemTestPassed:
                     fcc 	"MEMORY TEST PASSED\0"
@@ -3242,7 +3258,6 @@ STRHelp				fcc 	"HELP/? : Commands list\015\012"
 					fcc		"SW1/2/3: SW interrupt\015\012"
 					fcc		"MEMTEST: MEMory TEST\015\012"
 					fcc		"VT100  : VT100 ON or OFF\015\012"
-					fcc		"TICTACTOE: Play against AlixMon (VT100 only)\015\012"
 					fcc 	"\0"
 
 ;	----------------------------------------------------------------------------------------------------
