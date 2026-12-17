@@ -3,9 +3,9 @@
 ;
 ;	Version:	2.0
 ;	Created:	2012 September 04	
-;	Updated:	2026 November 27
+;	Updated:	2026 December 5
 ;	Author:		Laurent Favard
-;	Contact:	laurent68k@gmail.com
+;	Contact:	laurent68k.ios@gmail.com
 ;
 ;	Assemble with: ./i6809asm Alix32Mon.asm -bin -l -hxt
 ;
@@ -16,8 +16,9 @@
 ;
 ;	Change log:
 ;	----------------------------------------------------------------------------------------------------
-;	2026/11/24  -   Removed Tiny BASIC
-;					Added the first VT-52 command
+;	2026/12/05  -   Removed Tiny BASIC
+;					VT100 Terminal interface added
+;                   DUMP, DISASM commands added
 ;	----------------------------------------------------------------------------------------------------
 ;	2015/02/27	-	Fixed a bug in SkipSpace reported by Roland Leurs. Thank you!
 ;	2013/05/24	-   Added a tribute to the pioneers
@@ -104,10 +105,10 @@ ROMVectors			equ	$FFF0
 ;	----------------------------------------------------------------------------------------------------
 STACK_SIZE_S		equ	64
 STACK_SIZE_U		equ	STACK_SIZE_S
-PRTLINE_SIZE		equ	16
+PRTLINE_SIZE		equ	17
 NLCHAR				equ	$0A
 CRCHAR				equ	$0D
-SPACE				EQU	$20
+SPACE				equ	$20
 BACKSPACECHAR		equ	$08
 DELETECHAR			equ	$7F
 RDSTRBUFSTART		equ	2
@@ -146,6 +147,17 @@ DumpLineAddress     rmb 2      									; 	Start address of current line
 DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
 DumpRemaining       rmb 2      									; 	Number of bytes left to display
 DumpPageLines       rmb 1      									; 	Lines displayed on the current VT100 page
+DisasmAddress       rmb 2
+DisasmCursor        rmb 2
+DisasmRemaining     rmb 2
+DisasmLength        rmb 1
+DisasmOpcode        rmb 1
+DisasmPage          rmb 1
+DisasmFormat        rmb 1
+DisasmOperand       rmb 2
+DisasmMnemonic      rmb 2
+DisasmPostbyte      rmb 1
+DisasmLineCount     rmb 1
 MemTestNext         rmb 2      ; Address of the next progress threshold
 MemTestStep         rmb 2      ; Size of one interval
 MemTestCells        rmb 1      ; Number of characters displayed so far
@@ -1111,6 +1123,1165 @@ _mnDumpVT100Done:
                     lbsr    VT100_CursorPosition
 
                     lbra    Mainloop
+
+;	----------------------------------------------------------------------------------------------------
+;	DISASM Command
+;	----------------------------------------------------------------------------------------------------
+mnDisasm:           lbsr    SkipSpace
+                    lbsr    ReadHexFromString
+                    std     DisasmRemaining
+
+                    lda     ,x+
+                    cmpa    #','
+                    beq     _mnDisasmAddress
+
+                    ldx     #STRSyntErr
+                    lbsr    WriteString
+                    lbra    Mainloop
+
+_mnDisasmAddress:   lbsr    SkipSpace
+                    lbsr    ReadHexFromString
+                    std     DisasmAddress
+
+                    tst     VT100Mode
+                    beq     _mnDisasmLoop
+
+                    clr     DisasmLineCount
+                    lbsr    DisasmVT100Header
+
+_mnDisasmLoop:      ldd     DisasmRemaining
+                    lbeq    _mnDisasmDone
+
+                    ldd     DisasmAddress
+                    std     DisasmCursor
+                    clr     DisasmLength
+                    clr     DisasmPage
+                    clr     DisasmFormat
+                    lbsr    DisasmReadByte
+                    cmpa    #$10
+                    beq     _mnDisasmPage2
+                    cmpa    #$11
+                    beq     _mnDisasmPage3
+                    sta     DisasmOpcode
+                    bra     _mnDisasmDecode
+
+_mnDisasmPage2:     lda     #1
+                    sta     DisasmPage
+                    lbsr    DisasmReadByte
+                    sta     DisasmOpcode
+                    bra     _mnDisasmDecode
+
+_mnDisasmPage3:     lda     #2
+                    sta     DisasmPage
+                    lbsr    DisasmReadByte
+                    sta     DisasmOpcode
+
+_mnDisasmDecode:    lbsr    DisasmDecode
+                    lbsr    DisasmDisplayLine
+
+                    ldd     DisasmRemaining
+                    subb    DisasmLength
+                    sbca    #0
+                    bcs     _mnDisasmDone
+                    cmpd    #0
+                    beq     _mnDisasmDone
+                    std     DisasmRemaining
+
+                    ldd     DisasmAddress
+                    addb    DisasmLength
+                    adca    #0
+                    std     DisasmAddress
+
+                    tst     VT100Mode
+                    beq     _mnDisasmLoop
+                    inc     DisasmLineCount
+                    lda     DisasmLineCount
+                    cmpa    #20
+                    blo     _mnDisasmLoop
+
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbsr    VT100_EraseToEndOfLine
+                    ldx     #STRDumpContinuePrompt
+                    lbsr    WriteString
+_mnDisasmWait:      lbsr    GetCharUntil
+                    cmpa    #' '
+                    beq     _mnDisasmContinue
+                    cmpa    #'Q'
+                    bne     _mnDisasmWait
+                    bra     _mnDisasmQuit
+
+_mnDisasmContinue:  clr     DisasmLineCount
+                    lbsr    DisasmVT100Header
+                    lbra    _mnDisasmLoop
+
+_mnDisasmQuit:      lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    lbsr    VT100_EraseToEndOfLine
+                    bra     _mnDisasmDone
+
+_mnDisasmDone:      tst     VT100Mode
+                    beq     _mnDisasmExit
+                    lbsr    VT100_SendCSI
+                    lda     #'r'
+                    lbsr    PutChar
+                    lda     #23
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+_mnDisasmExit:      lbra    Mainloop
+
+DisasmVT100Header:  lbsr    VT100_ClearScreen
+                    lbsr    VT100_SendCSI
+                    lda     #'2'
+                    lbsr    PutChar
+                    lda     #';'
+                    lbsr    PutChar
+                    lda     #'2'
+                    lbsr    PutChar
+                    lda     #'4'
+                    lbsr    PutChar
+                    lda     #'r'
+                    lbsr    PutChar
+                    lbsr    VT100_ReverseOn
+                    lda     #0
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100BlankLine
+                    lbsr    WriteString
+                    lda     #0
+                    ldb     #29
+                    lbsr    VT100_CursorPosition
+                    ldx     #STRVT100DisasmTitle
+                    lbsr    WriteString
+                    lbsr    VT100_ReverseOff
+                    lda     #2
+                    ldb     #0
+                    lbsr    VT100_CursorPosition
+                    rts
+
+; Read one byte from the instruction stream.
+DisasmReadByte:     ldx     DisasmCursor
+                    lda     ,x+
+                    stx     DisasmCursor
+                    inc     DisasmLength
+                    rts
+
+; Decode the instruction, retaining its mnemonic, format and operand for display.
+DisasmDecode:       lda     DisasmPage
+                    lbne    _DisasmDecodePage
+                    lda     DisasmOpcode
+                    cmpa    #$20
+                    blo     _DisasmDecodeBase
+                    cmpa    #$2F
+                    bhi     _DisasmDecodeBase
+                    ldb     DisasmOpcode
+                    andb    #$0F
+                    ldx     #DisasmBranches
+                    lbsr    DisasmLookupMnemonic
+                    lda     #6
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    lbsr    DisasmRelative8
+                    rts
+
+_DisasmDecodeBase:  lda     DisasmOpcode
+                    cmpa    #$00
+                    lbeq    _DisasmDirectUnary
+                    cmpa    #$0F
+                    lbls    _DisasmDirectUnary
+                    cmpa    #$60
+                    blo     _DisasmDecodeInherent
+                    cmpa    #$6F
+                    lbls    _DisasmIndexedUnary
+                    cmpa    #$70
+                    blo     _DisasmDecodeInherent
+                    cmpa    #$7F
+                    lbls    _DisasmExtendedUnary
+                    cmpa    #$80
+                    lbcc    _DisasmDecodeArithmetic
+
+_DisasmDecodeInherent:
+                    lda     DisasmOpcode
+                    cmpa    #$12
+                    beq     _DisasmNop
+                    cmpa    #$13
+                    beq     _DisasmSync
+                    cmpa    #$16
+                    lbeq    _DisasmLongBranch
+                    cmpa    #$17
+                    lbeq    _DisasmLongBranch
+                    cmpa    #$19
+                    beq     _DisasmDaa
+                    cmpa    #$1A
+                    lbeq    _DisasmOrcc
+                    cmpa    #$1C
+                    lbeq    _DisasmAndcc
+                    cmpa    #$1D
+                    beq     _DisasmSex
+                    cmpa    #$1E
+                    lbeq    _DisasmRegPair
+                    cmpa    #$1F
+                    lbeq    _DisasmRegPair
+                    cmpa    #$30
+                    blo     _DisasmInherentSimple
+                    cmpa    #$33
+                    lbls    _DisasmLea
+                    cmpa    #$34
+                    blo     _DisasmInherentSimple
+                    cmpa    #$37
+                    lbls    _DisasmStack
+                    cmpa    #$39
+                    beq     _DisasmRts
+                    cmpa    #$3A
+                    beq     _DisasmAbx
+                    cmpa    #$3B
+                    beq     _DisasmRti
+                    cmpa    #$3C
+                    beq     _DisasmCwai
+                    cmpa    #$3D
+                    beq     _DisasmMul
+                    cmpa    #$3F
+                    beq     _DisasmSwi
+                    cmpa    #$40
+                    lbcs    _DisasmUnknown
+                    cmpa    #$5F
+                    lbls    _DisasmRegisterUnary
+
+_DisasmInherentSimple:
+                    lbra    _DisasmUnknown
+_DisasmNop:         ldx     #STRDisNop
+                    bra     _DisasmSetInherent
+_DisasmSync:        ldx     #STRDisSync
+                    bra     _DisasmSetInherent
+_DisasmDaa:         ldx     #STRDisDaa
+                    bra     _DisasmSetInherent
+_DisasmSex:         ldx     #STRDisSex
+                    bra     _DisasmSetInherent
+_DisasmRts:         ldx     #STRDisRts
+                    bra     _DisasmSetInherent
+_DisasmAbx:         ldx     #STRDisAbx
+                    bra     _DisasmSetInherent
+_DisasmRti:         ldx     #STRDisRti
+                    bra     _DisasmSetInherent
+_DisasmMul:         ldx     #STRDisMul
+                    bra     _DisasmSetInherent
+_DisasmSwi:         ldx     #STRDisSwi
+                    bra     _DisasmSetInherent
+_DisasmSetInherent: stx     DisasmMnemonic
+                    clr     DisasmFormat
+                    rts
+
+_DisasmOrcc:        ldx     #STRDisOrcc
+                    bra     _DisasmImmediate8
+_DisasmAndcc:       ldx     #STRDisAndcc
+                    bra     _DisasmImmediate8
+_DisasmCwai:        ldx     #STRDisCwai
+_DisasmImmediate8:  stx     DisasmMnemonic
+                    lda     #1
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+_DisasmRegPair:     lda     DisasmOpcode
+                    cmpa    #$1E
+                    beq     _DisasmExg
+                    ldx     #STRDisTfr
+                    bra     _DisasmRegPairRead
+_DisasmExg:         ldx     #STRDisExg
+_DisasmRegPairRead: stx     DisasmMnemonic
+                    lda     #9
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+
+_DisasmLongBranch:  ldx     #DisasmBaseLongBranches
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     #7
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    ldd     DisasmOperand
+                    addd    DisasmCursor
+                    std     DisasmOperand
+                    rts
+
+_DisasmLea:         lda     DisasmOpcode
+                    suba    #$30
+                    ldx     #DisasmLeaTable
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     #4
+                    sta     DisasmFormat
+                    lbsr    DisasmReadIndexed
+                    rts
+
+_DisasmStack:       lda     DisasmOpcode
+                    suba    #$34
+                    ldx     #DisasmStackTable
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     #10
+                    sta     DisasmFormat
+                    lda     DisasmOpcode
+                    cmpa    #$36
+                    blo     _DisasmReadStack
+                    inc     DisasmFormat
+_DisasmReadStack:   lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+
+_DisasmRegisterUnary:
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #1
+                    lbeq    _DisasmUnknown
+                    cmpa    #2
+                    lbeq    _DisasmUnknown
+                    cmpa    #5
+                    lbeq    _DisasmUnknown
+                    cmpa    #$0B
+                    lbeq    _DisasmUnknown
+                    lda     DisasmOpcode
+                    cmpa    #$50
+                    bhs     _DisasmUnaryB
+                    ldx     #DisasmUnaryANames
+                    bra     _DisasmUnaryLookup
+_DisasmUnaryB:      ldx     #DisasmUnaryBNames
+_DisasmUnaryLookup: lda     DisasmOpcode
+                    anda    #$0F
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    clr     DisasmFormat
+                    rts
+
+_DisasmDirectUnary: lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #1
+                    lbeq    _DisasmUnknown
+                    cmpa    #2
+                    lbeq    _DisasmUnknown
+                    cmpa    #5
+                    lbeq    _DisasmUnknown
+                    cmpa    #$0B
+                    lbeq    _DisasmUnknown
+                    ldx     #DisasmUnaryNames
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     #3
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+
+_DisasmIndexedUnary:
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #1
+                    lbeq    _DisasmUnknown
+                    cmpa    #2
+                    lbeq    _DisasmUnknown
+                    cmpa    #5
+                    lbeq    _DisasmUnknown
+                    cmpa    #$0B
+                    lbeq    _DisasmUnknown
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    ldx     #DisasmUnaryNames
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     #4
+                    sta     DisasmFormat
+                    lbsr    DisasmReadIndexed
+                    rts
+
+_DisasmExtendedUnary:
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #1
+                    lbeq    _DisasmUnknown
+                    cmpa    #2
+                    lbeq    _DisasmUnknown
+                    cmpa    #5
+                    lbeq    _DisasmUnknown
+                    cmpa    #$0B
+                    lbeq    _DisasmUnknown
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    ldx     #DisasmUnaryNames
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     #5
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+
+_DisasmDecodeArithmetic:
+                    lda     DisasmOpcode
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    sta     save1_reg8bits
+                    cmpa    #$08
+                    lbcs    _DisasmUnknown
+                    cmpa    #$0B
+                    bls     _DisasmArithmeticA
+                    cmpa    #$0F
+                    lbhi    _DisasmUnknown
+                    ldx     #DisasmBNames
+                    bra     _DisasmArithmeticTable
+_DisasmArithmeticA:
+                    ldx     #DisasmANames
+_DisasmArithmeticTable:
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    tfr     a,b
+                    lbsr    DisasmLookupMnemonic
+                    lda     save1_reg8bits
+                    anda    #$03
+                    cmpa    #0
+                    beq     _DisasmArithmeticImmediate
+                    cmpa    #1
+                    beq     _DisasmArithmeticDirect
+                    cmpa    #2
+                    beq     _DisasmArithmeticIndexed
+                    lda     #5
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+
+_DisasmArithmeticImmediate:
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #$03
+                    beq     _DisasmArithmeticImm16
+                    cmpa    #$0C
+                    beq     _DisasmArithmeticImm16
+                    cmpa    #$0E
+                    beq     _DisasmArithmeticImm16
+                    cmpa    #$0D
+                    beq     _DisasmArithmeticBranch
+                    cmpa    #$07
+                    lbeq    _DisasmUnknown
+                    cmpa    #$0F
+                    lbeq    _DisasmUnknown
+                    lda     #1
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+_DisasmArithmeticImm16:
+                    lda     #2
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+_DisasmArithmeticBranch:
+                    lda     DisasmPage
+                    lbne    _DisasmUnknown
+                    lda     save1_reg8bits
+                    cmpa    #$0B
+                    lbhi    _DisasmUnknown
+                    ldx     #STRDisBsr
+                    stx     DisasmMnemonic
+                    lda     #6
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    lbsr    DisasmRelative8
+                    rts
+_DisasmArithmeticDirect:
+                    lda     #3
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+_DisasmArithmeticIndexed:
+                    lda     #4
+                    sta     DisasmFormat
+                    lbsr    DisasmReadIndexed
+                    rts
+
+_DisasmDecodePage:  lda     DisasmPage
+                    cmpa    #1
+                    beq     _DisasmDecodePage2
+                    lbra    _DisasmDecodePage3
+_DisasmDecodePage2: lda     DisasmOpcode
+                    cmpa    #$21
+                    blo     _DisasmPage2Special
+                    cmpa    #$2F
+                    bhi     _DisasmPage2Special
+                    ldb     DisasmOpcode
+                    andb    #$0F
+                    ldx     #DisasmLongBranches
+                    lbsr    DisasmLookupMnemonic
+                    lda     #7
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    ldd     DisasmOperand
+                    addd    DisasmCursor
+                    std     DisasmOperand
+                    rts
+_DisasmPage2Special:
+                    lda     DisasmOpcode
+                    cmpa    #$3F
+                    lbeq    _DisasmPage2Swi
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #$03
+                    bne     _DisasmPage2NotCmpD
+                    lda     DisasmOpcode
+                    anda    #$F0
+                    cmpa    #$80
+                    lbcs    _DisasmUnknown
+                    cmpa    #$B0
+                    lbhi    _DisasmUnknown
+                    bra     _DisasmPage2CmpD
+_DisasmPage2NotCmpD:
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #$0C
+                    beq     _DisasmPage2CompareY
+                    cmpa    #$0E
+                    beq     _DisasmPage2LoadYorS
+                    cmpa    #$0F
+                    beq     _DisasmPage2StoreYorS
+                    lbra    _DisasmUnknown
+_DisasmPage2CmpD:   ldx     #STRDisCmpd
+                    bra     _DisasmPage2SetOperand
+_DisasmPage2CompareY:
+                    lda     DisasmOpcode
+                    anda    #$F0
+                    cmpa    #$80
+                    lbcs    _DisasmUnknown
+                    cmpa    #$B0
+                    lbhi    _DisasmUnknown
+                    ldx     #STRDisCmpy
+                    bra     _DisasmPage2SetOperand
+_DisasmPage2LoadYorS:
+                    lda     DisasmOpcode
+                    anda    #$F0
+                    cmpa    #$80
+                    blo     _DisasmPage2LoadS
+                    cmpa    #$B0
+                    bhi     _DisasmPage2LoadS
+                    ldx     #STRDisLdy
+                    bra     _DisasmPage2SetOperand
+_DisasmPage2LoadS:  cmpa    #$C0
+                    lbcs    _DisasmUnknown
+                    cmpa    #$F0
+                    lbhi    _DisasmUnknown
+                    ldx     #STRDisLds
+                    bra     _DisasmPage2SetOperand
+_DisasmPage2StoreYorS:
+                    lda     DisasmOpcode
+                    anda    #$F0
+                    cmpa    #$90
+                    blo     _DisasmPage2StoreS
+                    cmpa    #$B0
+                    bls     _DisasmPage2StoreY
+_DisasmPage2StoreS: cmpa    #$D0
+                    lbcs    _DisasmUnknown
+                    cmpa    #$F0
+                    lbhi    _DisasmUnknown
+                    ldx     #STRDisSts
+                    bra     _DisasmPage2SetOperand
+_DisasmPage2StoreY: ldx     #STRDisSty
+_DisasmPage2SetOperand:
+                    stx     DisasmMnemonic
+                    lda     DisasmOpcode
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    anda    #$03
+                    cmpa    #0
+                    beq     _DisasmPage2Immediate
+                    cmpa    #1
+                    beq     _DisasmPage2Direct
+                    cmpa    #2
+                    beq     _DisasmPage2Indexed
+                    lda     #5
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+_DisasmPage2Immediate:
+                    lda     #2
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+_DisasmPage2Direct:
+                    lda     #3
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+_DisasmPage2Indexed:
+                    lda     #4
+                    sta     DisasmFormat
+                    lbsr    DisasmReadIndexed
+                    rts
+_DisasmPage2Swi:   ldx     #STRDisSwi2
+                    stx     DisasmMnemonic
+                    clr     DisasmFormat
+                    rts
+_DisasmDecodePage3: lda     DisasmOpcode
+                    cmpa    #$3F
+                    beq     _DisasmPage3Swi
+                    lda     DisasmOpcode
+                    anda    #$0F
+                    cmpa    #$03
+                    beq     _DisasmPage3CmpU
+                    cmpa    #$0C
+                    beq     _DisasmPage3CmpS
+                    lbra    _DisasmUnknown
+_DisasmPage3CmpU:   ldx     #STRDisCmpu
+                    bra     _DisasmPage3SetOperand
+_DisasmPage3CmpS:   ldx     #STRDisCmps
+_DisasmPage3SetOperand:
+                    lda     DisasmOpcode
+                    anda    #$F0
+                    cmpa    #$80
+                    lbcs    _DisasmUnknown
+                    cmpa    #$B0
+                    lbhi    _DisasmUnknown
+                    stx     DisasmMnemonic
+                    bra     _DisasmPage3Mode
+_DisasmPage3Mode:
+                    lda     DisasmOpcode
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    anda    #$03
+                    cmpa    #0
+                    beq     _DisasmPage3Immediate
+                    cmpa    #1
+                    beq     _DisasmPage3Direct
+                    cmpa    #2
+                    beq     _DisasmPage3Indexed
+                    lda     #5
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+_DisasmPage3Immediate:
+                    lda     #2
+                    sta     DisasmFormat
+                    lbsr    DisasmReadWord
+                    rts
+_DisasmPage3Direct:
+                    lda     #3
+                    sta     DisasmFormat
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+_DisasmPage3Indexed:
+                    lda     #4
+                    sta     DisasmFormat
+                    lbsr    DisasmReadIndexed
+                    rts
+_DisasmPage3Swi:   ldx     #STRDisSwi3
+                    stx     DisasmMnemonic
+                    clr     DisasmFormat
+                    rts
+
+_DisasmUnknown:     ldx     #STRDisFcb
+                    stx     DisasmMnemonic
+                    lda     #12
+                    sta     DisasmFormat
+                    lda     DisasmOpcode
+                    sta     DisasmOperand+1
+                    clr     DisasmOperand
+                    rts
+
+DisasmLookupMnemonic:
+                    aslb
+                    ldd     b,x
+                    std     DisasmMnemonic
+                    rts
+
+DisasmReadWord:
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand
+                    lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    rts
+
+DisasmReadIndexed:  lbsr    DisasmReadByte
+                    sta     DisasmPostbyte
+                    clr     DisasmOperand
+                    clr     DisasmOperand+1
+                    bita    #$80
+                    beq     DisasmIndexedDone
+                    anda    #$0F
+                    cmpa    #$08
+                    beq     DisasmIndexedByte
+                    cmpa    #$0C
+                    beq     DisasmIndexedByte
+                    cmpa    #$09
+                    beq     DisasmReadWord
+                    cmpa    #$0D
+                    beq     DisasmIndexedPcrWord
+                    cmpa    #$0F
+                    bne     DisasmIndexedDone
+                    lda     DisasmPostbyte
+                    bita    #$10
+                    beq     DisasmIndexedDone
+                    bra     DisasmReadWord
+DisasmIndexedByte:  lbsr    DisasmReadByte
+                    sta     DisasmOperand+1
+                    lda     DisasmPostbyte
+                    anda    #$0F
+                    cmpa    #$0C
+                    bne     DisasmIndexedDone
+                    lda     DisasmOperand+1
+                    tfr     a,b
+                    clra
+                    bitb    #$80
+                    beq     _DisasmIndexedPcrByteAdd
+                    lda     #$FF
+_DisasmIndexedPcrByteAdd:
+                    addd    DisasmCursor
+                    std     DisasmOperand
+                    rts
+DisasmIndexedPcrWord:
+                    lbsr    DisasmReadWord
+                    ldd     DisasmOperand
+                    addd    DisasmCursor
+                    std     DisasmOperand
+DisasmIndexedDone:  rts
+
+DisasmRelative8:    tfr     a,b
+                    clra
+                    bitb    #$80
+                    beq     _DisasmRelative8Add
+                    lda     #$FF
+_DisasmRelative8Add:
+                    addd    DisasmCursor
+                    std     DisasmOperand
+                    rts
+
+DisasmDisplayLine:  ldd     DisasmAddress
+                    lda     #'$'
+                    lbsr    PutChar
+                    lda     DisasmAddress
+                    lbsr    WriteHexByte
+                    lda     DisasmAddress+1
+                    lbsr    WriteHexByte
+                    lda     #':'
+                    lbsr    PutChar
+                    lda     #' '
+                    lbsr    PutChar
+
+                    ldx     DisasmAddress
+                    ldb     DisasmLength
+_DisasmDisplayBytes:
+                    cmpb    #0
+                    beq     _DisasmPadBytes
+                    lda     ,x+
+                    lbsr    WriteHexByte
+                    lda     #' '
+                    lbsr    PutChar
+                    decb
+                    bra     _DisasmDisplayBytes
+_DisasmPadBytes:    lda     #5
+                    suba    DisasmLength
+                    beq     _DisasmPrintMnemonic
+                    tfr     a,b
+_DisasmPadLoop:     lda     #' '
+                    lbsr    PutChar
+                    lbsr    PutChar
+                    lbsr    PutChar
+                    decb
+                    bne     _DisasmPadLoop
+_DisasmPrintMnemonic:
+                    ldx     DisasmMnemonic
+                    lbsr    WriteString
+                    lda     DisasmFormat
+                    cmpa    #0
+                    lbeq    _DisasmDisplayEnd
+                    cmpa    #1
+                    beq     _DisasmPrintImmediate8
+                    cmpa    #2
+                    beq     _DisasmPrintImmediate16
+                    cmpa    #3
+                    beq     _DisasmPrintDirect
+                    cmpa    #4
+                    lbeq    _DisasmPrintIndexed
+                    cmpa    #5
+                    beq     _DisasmPrintExtended
+                    cmpa    #6
+                    beq     _DisasmPrintRelative
+                    cmpa    #7
+                    beq     _DisasmPrintRelative
+                    cmpa    #9
+                    beq     _DisasmPrintRegPair
+                    cmpa    #10
+                    lbeq    _DisasmPrintStack
+                    cmpa    #11
+                    lbeq    _DisasmPrintStack
+                    cmpa    #12
+                    beq     _DisasmPrintByteValue
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     #'$'
+                    lbsr    PutChar
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintImmediate8:
+                    ldx     #STRDisImm
+                    lbsr    WriteString
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintImmediate16:
+                    ldx     #STRDisImm
+                    lbsr    WriteString
+                    bra     _DisasmPrintWord
+_DisasmPrintDirect:
+                    ldx     #STRDisDirect
+                    lbsr    WriteString
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintExtended:
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     #'$'
+                    lbsr    PutChar
+_DisasmPrintWord:   lda     DisasmOperand
+                    lbsr    WriteHexByte
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintRelative:
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     #'$'
+                    lbsr    PutChar
+                    bra     _DisasmPrintWord
+_DisasmPrintByteValue:
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     #'$'
+                    lbsr    PutChar
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintRegPair:
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     DisasmOperand+1
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    lbsr    DisasmWriteRegisterName
+                    lda     #','
+                    lbsr    PutChar
+                    lda     DisasmOperand+1
+                    anda    #$0F
+                    lbsr    DisasmWriteRegisterName
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintStack:
+                    lda     DisasmOperand+1
+                    sta     save2_reg8bits
+                    clr     save3_reg8bits
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     save2_reg8bits
+                    bita    #$01
+                    beq     _DisasmStackA
+                    ldx     #STRDisCC
+                    lbsr    DisasmWriteStackName
+_DisasmStackA:      lda     save2_reg8bits
+                    bita    #$02
+                    beq     _DisasmStackB
+                    ldx     #STRDisAReg
+                    lbsr    DisasmWriteStackName
+_DisasmStackB:      lda     save2_reg8bits
+                    bita    #$04
+                    beq     _DisasmStackDP
+                    ldx     #STRDisBReg
+                    lbsr    DisasmWriteStackName
+_DisasmStackDP:     lda     save2_reg8bits
+                    bita    #$08
+                    beq     _DisasmStackX
+                    ldx     #STRDisDP
+                    lbsr    DisasmWriteStackName
+_DisasmStackX:      lda     save2_reg8bits
+                    bita    #$10
+                    beq     _DisasmStackY
+                    ldx     #STRDisX
+                    lbsr    DisasmWriteStackName
+_DisasmStackY:      lda     save2_reg8bits
+                    bita    #$20
+                    beq     _DisasmStackOther
+                    ldx     #STRDisY
+                    lbsr    DisasmWriteStackName
+_DisasmStackOther:  lda     save2_reg8bits
+                    bita    #$40
+                    beq     _DisasmStackPC
+                    lda     DisasmFormat
+                    cmpa    #10
+                    bne     _DisasmStackS
+                    ldx     #STRDisU
+                    bra     _DisasmStackOtherName
+_DisasmStackS:      ldx     #STRDisS
+_DisasmStackOtherName:
+                    lbsr    DisasmWriteStackName
+_DisasmStackPC:     lda     save2_reg8bits
+                    bita    #$80
+                    beq     _DisasmStackDone
+                    ldx     #STRDisPC
+                    lbsr    DisasmWriteStackName
+_DisasmStackDone:   lda     save3_reg8bits
+                    lbne    _DisasmDisplayEnd
+                    ldx     #STRDisImm
+                    lbsr    WriteString
+                    lda     #0
+                    lbsr    WriteHexByte
+                    lbra    _DisasmDisplayEnd
+_DisasmPrintIndexed:
+                    lda     #' '
+                    lbsr    PutChar
+                    lda     DisasmPostbyte
+                    bita    #$10
+                    beq     _DisasmIndexNoIndirect
+                    lda     #'['
+                    lbsr    PutChar
+_DisasmIndexNoIndirect:
+                    lda     DisasmPostbyte
+                    bita    #$80
+                    lbeq    _DisasmIndexFiveBit
+                    lda     DisasmPostbyte
+                    anda    #$0F
+                    cmpa    #0
+                    beq     _DisasmIndexPostInc
+                    cmpa    #1
+                    beq     _DisasmIndexPostInc2
+                    cmpa    #2
+                    beq     _DisasmIndexPreDec
+                    cmpa    #3
+                    beq     _DisasmIndexPreDec2
+                    cmpa    #4
+                    beq     _DisasmIndexZero
+                    cmpa    #5
+                    beq     _DisasmIndexB
+                    cmpa    #6
+                    beq     _DisasmIndexA
+                    cmpa    #8
+                    lbeq    _DisasmIndexOffset8
+                    cmpa    #9
+                    lbeq    _DisasmIndexOffset16
+                    cmpa    #$0B
+                    lbeq    _DisasmIndexD
+                    cmpa    #$0C
+                    lbeq    _DisasmIndexPcr8
+                    cmpa    #$0D
+                    lbeq    _DisasmIndexPcr16
+                    cmpa    #$0F
+                    lbeq    _DisasmIndexExtended
+                    lbra    _DisasmIndexDone
+_DisasmIndexPostInc:
+                    lda     #','
+                    lbsr    PutChar
+                    lbsr    DisasmPrintRegister
+                    lda     #'+'
+                    lbsr    PutChar
+                    lbra    _DisasmIndexDone
+_DisasmIndexPostInc2:
+                    lda     #','
+                    lbsr    PutChar
+                    lbsr    DisasmPrintRegister
+                    lda     #'+'
+                    lbsr    PutChar
+                    lbra    _DisasmIndexRegPlus
+_DisasmIndexPreDec:
+                    lda     #','
+                    lbsr    PutChar
+                    lda     #'-'
+                    lbsr    PutChar
+                    lbra    _DisasmIndexReg
+_DisasmIndexPreDec2:
+                    lda     #','
+                    lbsr    PutChar
+                    lda     #'-'
+                    lbsr    PutChar
+                    lbsr    PutChar
+                    lbra    _DisasmIndexReg
+_DisasmIndexZero:   lda     #','
+                    lbsr    PutChar
+                    lbra    _DisasmIndexReg
+_DisasmIndexB:      lda     #'B'
+                    lbsr    PutChar
+                    lda     #','
+                    lbsr    PutChar
+_DisasmIndexBContinue: lbra    _DisasmIndexReg
+_DisasmIndexA:      lda     #'A'
+                    lbsr    PutChar
+                    lda     #','
+                    lbsr    PutChar
+_DisasmIndexAContinue: lbra    _DisasmIndexReg
+_DisasmIndexOffset8:
+                    lda     DisasmOperand+1
+                    bita    #$80
+                    beq     _DisasmIndexOffsetByte
+                    lda     #'-'
+                    lbsr    PutChar
+                    lda     DisasmOperand+1
+                    coma
+                    inca
+                    bra     _DisasmIndexOffsetByte
+_DisasmIndexOffsetByte:
+                    pshs    a
+                    lda     #'$'
+                    lbsr    PutChar
+                    puls    a
+                    lbsr    WriteHexByte
+                    lda     #','
+                    lbsr    PutChar
+                    lbra    _DisasmIndexReg
+_DisasmIndexOffset16:
+                    lda     DisasmOperand
+                    bita    #$80
+                    beq     _DisasmIndexOffsetWord
+                    lda     #'-'
+                    lbsr    PutChar
+                    ldd     DisasmOperand
+                    coma
+                    comb
+                    addd    #1
+                    std     DisasmOperand
+_DisasmIndexOffsetWord:
+                    lda     #'$'
+                    lbsr    PutChar
+                    lda     DisasmOperand
+                    lbsr    WriteHexByte
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lda     #','
+                    lbsr    PutChar
+                    bra     _DisasmIndexReg
+_DisasmIndexPcr8:   
+_DisasmIndexPcr16:  lda     DisasmOperand
+                    pshs    a
+                    lda     #'$'
+                    lbsr    PutChar
+                    puls    a
+                    lbsr    WriteHexByte
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    lda     #','
+                    lbsr    PutChar
+                    bra     _DisasmIndexPcr
+_DisasmIndexPcr:    lda     #'P'
+                    lbsr    PutChar
+                    lda     #'C'
+                    lbsr    PutChar
+                    lda     #'R'
+                    lbsr    PutChar
+                    bra     _DisasmIndexDone
+_DisasmIndexD:      lda     #'D'
+                    lbsr    PutChar
+                    lda     #','
+                    lbsr    PutChar
+                    bra     _DisasmIndexReg
+_DisasmIndexExtended:
+                    lda     #'$'
+                    lbsr    PutChar
+                    lda     DisasmOperand
+                    lbsr    WriteHexByte
+                    lda     DisasmOperand+1
+                    lbsr    WriteHexByte
+                    bra     _DisasmIndexDone
+_DisasmIndexFiveBit:
+                    lda     DisasmPostbyte
+                    anda    #$1F
+                    sta     save1_reg8bits
+                    bita    #$10
+                    beq     _DisasmIndexFivePositive
+                    lda     #'-'
+                    lbsr    PutChar
+                    lda     save1_reg8bits
+                    eora    #$1F
+                    inca
+                    bra     _DisasmIndexFiveValue
+_DisasmIndexFivePositive:
+                    lda     save1_reg8bits
+_DisasmIndexFiveValue:
+                    cmpa    #0
+                    beq     _DisasmIndexFiveComma
+                    pshs    a
+                    lda     #'$'
+                    lbsr    PutChar
+                    puls    a
+                    lbsr    WriteHexByte
+_DisasmIndexFiveComma:
+                    lda     #','
+                    lbsr    PutChar
+                    bra     _DisasmIndexReg
+_DisasmIndexReg:
+                    lbsr    DisasmPrintRegister
+                    bra     _DisasmIndexDone
+_DisasmIndexRegPlus:
+                    lda     #'+'
+                    lbsr    PutChar
+                    bra     _DisasmIndexDone
+_DisasmIndexDone:
+                    lda     DisasmPostbyte
+                    bita    #$10
+                    beq     _DisasmDisplayEnd
+                    lda     #']'
+                    lbsr    PutChar
+_DisasmDisplayEnd:  ldx     #STRNewLine
+                    lbsr    WriteString
+                    rts
+
+DisasmWriteStackName:
+                    pshs    x
+                    tst     save3_reg8bits
+                    beq     _DisasmWriteStackName
+                    lda     #','
+                    lbsr    PutChar
+_DisasmWriteStackName:
+                    puls    x
+                    lbsr    WriteString
+                    inc     save3_reg8bits
+                    rts
+
+DisasmWriteRegisterName:
+                    asla
+                    ldx     #DisasmRegisterNames
+                    ldd     a,x
+                    tfr     d,x
+                    lbsr    WriteString
+                    rts
+
+DisasmPrintRegister:
+                    lda     DisasmPostbyte
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    anda    #$03
+                    ldx     #DisasmIndexRegisters
+                    lda     a,x
+                    lbsr    PutChar
+                    rts
 
 ;	----------------------------------------------------------------------------------------------------
 ;	COPY Command
@@ -3124,28 +4295,30 @@ STRVT100HelpInfo:	fcc 	"Type HELP for commands\0"
 STRVT100HelpHeader: fcc 	"ALIX-32 MONITOR - HELP\0"
 STRHelpSystem:		fcc 	"SYSTEM                              "
 					fcc 	"\0"
-STRHelpSystemCmd:	fcc 	"HELP      CLS       VER      MEMSIZE\0"
-
+STRHelpSystemCmd:	fcc 	"HELP      CLS       VER      MEMSIZE"
+                    fcc 	"\0"
 STRHelpMemory:		fcc 	"MEMORY                              "
 					fcc 	"\0"
-STRHelpMemoryCmd1:	fcc 	"PEEK      POKE      DUMP      COPY\0"
-STRHelpMemoryCmd2:	fcc 	"ORI       ANDI      BSET      BCLR\0"
-
+STRHelpMemoryCmd1:	fcc 	"PEEK    POKE    DUMP    DISASM\0"
+STRHelpMemoryCmd2:	fcc 	"COPY    ORI     ANDI    BSET    BCLR"
+                    fcc 	"\0"
 STRHelpPrograms:	fcc 	"PROGRAMS                            "
 					fcc 	"\0"
-STRHelpProgramsCmd:	fcc 	"LIST      RUN       LOAD\0"
+STRHelpProgramsCmd:	fcc 	"LIST            RUN             LOAD"
+                    fcc 	"\0"
 STRHelpHardware:	
 					fcc 	"HARDWARE                            "
 					fcc 	"\0"
 STRHelpHardwareCmd1:fcc 	"SETPIA    RDPIA     WRPIA\0"
-STRHelpHardwareCmd2:fcc 	"SW1       SW2       SW3      MEMTEST\0"
+STRHelpHardwareCmd2:fcc 	"SW1       SW2       SW3      MEMTEST"
+                    fcc 	"\0"
 STRHelpTerminal:	fcc 	"TERMINAL                            "
 					fcc 	"\0"
-
 STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
 STRHelpGames:		fcc 	"GAMES                               "
 					fcc 	"\0"
-STRHelpGamesCmd:	fcc 	"TICTACTOE\0"
+STRHelpGamesCmd:	fcc 	"TICTACTOE"
+                    fcc 	"\0"
 ;	----------------------------------------------------------------------------------------------------
 STRVT100BlankLine:
                     fcc 	"                                                                                "
@@ -3188,6 +4361,8 @@ STRVT100Off         fcc 	"OFF\0"
 
 STRVT100DumpTitle:
                     fcc 	"ALIX-32 MONITOR - DUMP\0"
+STRVT100DisasmTitle:
+                    fcc    "ALIX-32 MONITOR - DISASM\0"
 STRDumpContinuePrompt:
                     fcc 	"SPACE: CONTINUE  Q: QUIT\0"
 STRTicRequiresVT100:
@@ -3244,29 +4419,219 @@ system_sw1			fcc		"SW1 interrupt.\015\012\0"
 system_sw2			fcc		"SW2 interrupt.\015\012\0"
 system_sw3			fcc		"SW3 interrupt.\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
-;	Classic terminal mode HELP
-STRHelp				fcc 	"HELP/? : List available commands\015\012"
-                    fcc 	"CLS    : Clear the screen\015\012"
-					fcc		"VER    : Display the monitor version\015\012"
-					fcc		"MEMSIZE: Display available memory\015\012"
-					fcc		"LIST   : List application cartridge contents\015\012"
-					fcc 	"RUN <address> : Run the program at this address\015\012"
-					fcc		"LOAD <address>: Load a program at this address\015\012"
-					fcc		"PEEK <address>: Display the byte at this address\015\012"
-					fcc		"POKE <byte>,<address>: Write a byte to an address\015\012"
-					fcc		"DUMP <count>,<address>: Display <count> bytes from <address>\015\012"
-					fcc		"COPY <count>,<source>,<destination>: Copy <count> bytes from source to destination\015\012"
-					fcc		"ORI <mask>,<address>: Set bits using an OR mask\015\012"
-					fcc		"ANDI <mask>,<address>: Apply an AND mask to the value\015\012"
-					fcc		"BSET <bit>,<address>: Set bit 0-7 at an address\015\012"
-					fcc		"BCLR <bit>,<address>: Clear bit 0-7 at an address\015\012"
-					fcc		"SETPIA <A/B>,<I/O>: Set PIA port direction\015\012"
-					fcc		"RDPIA <A/B>: Read a PIA port\015\012"
-					fcc		"WRPIA <byte>,<A/B>: Write to a PIA port\015\012"
-					fcc		"SW1/2/3: Trigger a software interrupt\015\012"
-					fcc		"MEMTEST: Test memory\015\012"
-					fcc		"VT100  : Enable or disable VT100 mode\015\012"
+STRHelp				fcc 	"HELP/? : Commands list\015\012" 
+                    fcc 	"CLS    : CLear Screen\015\012" 
+					fcc		"VER    : VERsion\015\012" 
+					fcc		"MEMSIZE: Memory size\015\012" 
+					fcc		"LIST   : LIST contents of App Cartridge\015\012" 
+					fcc 	"RUN    : RUN <AE> Run a program\015\012" 
+					fcc 	"LOAD   : LOAD <AE> Load a program\015\012" 
+					fcc		"PEEK   : READ <AE>\015\012" 
+					fcc		"POKE   : WRITE <byte>,<AE>\015\012" 
+					fcc		"DUMP   : DUMP <byte>,<AE>\015\012" 
+                    fcc		"DISASM : DISAM <count>,<address>\015\012"
+					fcc		"COPY   : COPY <byte>,<SAE>,<DAE>\015\012" 
+					fcc		"ORI    : ORI <mask>,<AE>\015\012" 
+					fcc		"ANDI   : ANDI <mask>,<AE>\015\012" 
+					fcc		"BSET   : BSET [0-7],<AE>\015\012" 
+					fcc		"BCLR   : BCLR [0-7],<AE>\015\012" 
+					fcc		"SETPIA : PIA set A/B,[I/O]\015\012" 
+					fcc		"RDPIA  : PIA Read A/B\015\012" 
+					fcc		"WRPIA  : PIA Write <byte>,A/B\015\012" 
+					fcc		"SW1/2/3: SW interrupt\015\012" 
+					fcc		"MEMTEST: MEMory TEST\015\012" 
+					fcc		"VT100  : VT100 ON or OFF\015\012" 
 					fcc 	"\0"
+
+;	----------------------------------------------------------------------------------------------------
+;	Disassembler mnemonics and lookup tables
+STRDisNop          fcc     "NOP\0"
+STRDisSync         fcc     "SYNC\0"
+STRDisDaa          fcc     "DAA\0"
+STRDisOrcc         fcc     "ORCC\0"
+STRDisAndcc        fcc     "ANDCC\0"
+STRDisSex          fcc     "SEX\0"
+STRDisExg          fcc     "EXG\0"
+STRDisTfr          fcc     "TFR\0"
+STRDisRts          fcc     "RTS\0"
+STRDisAbx          fcc     "ABX\0"
+STRDisRti          fcc     "RTI\0"
+STRDisCwai         fcc     "CWAI\0"
+STRDisMul          fcc     "MUL\0"
+STRDisSwi          fcc     "SWI\0"
+STRDisSwi2         fcc     "SWI2\0"
+STRDisSwi3         fcc     "SWI3\0"
+STRDisFcb          fcc     "FCB\0"
+STRDisBsr          fcc     "BSR\0"
+STRDisCmpd         fcc     "CMPD\0"
+STRDisCmpy         fcc     "CMPY\0"
+STRDisLdy          fcc     "LDY\0"
+STRDisSty          fcc     "STY\0"
+STRDisLds          fcc     "LDS\0"
+STRDisSts          fcc     "STS\0"
+STRDisCmpu         fcc     "CMPU\0"
+STRDisCmps         fcc     "CMPS\0"
+STRDisSuba         fcc     "SUBA\0"
+STRDisCmpa         fcc     "CMPA\0"
+STRDisSbca         fcc     "SBCA\0"
+STRDisSubd         fcc     "SUBD\0"
+STRDisAnda         fcc     "ANDA\0"
+STRDisBita         fcc     "BITA\0"
+STRDisLda          fcc     "LDA\0"
+STRDisSta          fcc     "STA\0"
+STRDisEora         fcc     "EORA\0"
+STRDisAdca         fcc     "ADCA\0"
+STRDisOra          fcc     "ORA\0"
+STRDisAdda         fcc     "ADDA\0"
+STRDisCmpx         fcc     "CMPX\0"
+STRDisJsr          fcc     "JSR\0"
+STRDisLdx          fcc     "LDX\0"
+STRDisStx          fcc     "STX\0"
+STRDisSubb         fcc     "SUBB\0"
+STRDisCmpb         fcc     "CMPB\0"
+STRDisSbcb         fcc     "SBCB\0"
+STRDisAddd         fcc     "ADDD\0"
+STRDisAndb         fcc     "ANDB\0"
+STRDisBitb         fcc     "BITB\0"
+STRDisLdb          fcc     "LDB\0"
+STRDisStb          fcc     "STB\0"
+STRDisEorb         fcc     "EORB\0"
+STRDisAdcb         fcc     "ADCB\0"
+STRDisOrb          fcc     "ORB\0"
+STRDisAddb         fcc     "ADDB\0"
+STRDisLdd          fcc     "LDD\0"
+STRDisStd          fcc     "STD\0"
+STRDisLdu          fcc     "LDU\0"
+STRDisStu          fcc     "STU\0"
+STRDisB_zero       fcc     "NEG\0"
+STRDisB_com        fcc     "COM\0"
+STRDisB_lsr        fcc     "LSR\0"
+STRDisB_ror        fcc     "ROR\0"
+STRDisB_asr        fcc     "ASR\0"
+STRDisB_asl        fcc     "ASL\0"
+STRDisB_rol        fcc     "ROL\0"
+STRDisB_dec        fcc     "DEC\0"
+STRDisB_inc        fcc     "INC\0"
+STRDisB_tst        fcc     "TST\0"
+STRDisB_jmp        fcc     "JMP\0"
+STRDisB_clr        fcc     "CLR\0"
+STRDisA_nega       fcc     "NEGA\0"
+STRDisA_coma       fcc     "COMA\0"
+STRDisA_lsra       fcc     "LSRA\0"
+STRDisA_rora       fcc     "RORA\0"
+STRDisA_asra       fcc     "ASRA\0"
+STRDisA_asla       fcc     "ASLA\0"
+STRDisA_rola       fcc     "ROLA\0"
+STRDisA_deca       fcc     "DECA\0"
+STRDisA_inca       fcc     "INCA\0"
+STRDisA_tsta       fcc     "TSTA\0"
+STRDisA_clra       fcc     "CLRA\0"
+STRDisB_negb       fcc     "NEGB\0"
+STRDisB_comb       fcc     "COMB\0"
+STRDisB_lsrb       fcc     "LSRB\0"
+STRDisB_rorb       fcc     "RORB\0"
+STRDisB_asrb       fcc     "ASRB\0"
+STRDisB_aslb       fcc     "ASLB\0"
+STRDisB_rolb       fcc     "ROLB\0"
+STRDisB_decb       fcc     "DECB\0"
+STRDisB_incb       fcc     "INCB\0"
+STRDisB_tstb       fcc     "TSTB\0"
+STRDisB_clrb       fcc     "CLRB\0"
+STRDisImm          fcc     " #$\0"
+STRDisDirect       fcc     " <$\0"
+STRDisD            fcc     "D\0"
+STRDisX            fcc     "X\0"
+STRDisY            fcc     "Y\0"
+STRDisU            fcc     "U\0"
+STRDisS            fcc     "S\0"
+STRDisPC           fcc     "PC\0"
+STRDisAReg         fcc     "A\0"
+STRDisBReg         fcc     "B\0"
+STRDisCC           fcc     "CC\0"
+STRDisDP           fcc     "DP\0"
+STRDisUnknownReg   fcc     "?\0"
+
+DisasmBranches     fdb     STRDisBra,STRDisBrn,STRDisBhi,STRDisBls
+                    fdb     STRDisBcc,STRDisBcs,STRDisBne,STRDisBeq
+                    fdb     STRDisBvc,STRDisBvs,STRDisBpl,STRDisBmi
+                    fdb     STRDisBge,STRDisBlt,STRDisBgt,STRDisBle
+DisasmLongBranches fdb     STRDisLbra,STRDisLbrn,STRDisLbhi,STRDisLbls
+                    fdb     STRDisLbcc,STRDisLbcs,STRDisLbne,STRDisLbeq
+                    fdb     STRDisLbvc,STRDisLbvs,STRDisLbpl,STRDisLbmi
+                    fdb     STRDisLbge,STRDisLblt,STRDisLbgt,STRDisLble
+DisasmBaseLongBranches fdb  STRDisFcb,STRDisFcb,STRDisFcb,STRDisFcb
+                    fdb     STRDisFcb,STRDisFcb,STRDisLbra,STRDisLbsr
+                    fdb     STRDisFcb,STRDisFcb,STRDisFcb,STRDisFcb
+                    fdb     STRDisFcb,STRDisFcb,STRDisFcb,STRDisFcb
+DisasmLeaTable      fdb     STRDisLeax,STRDisLeay,STRDisLeas,STRDisLeau
+DisasmStackTable    fdb     STRDisPshs,STRDisPuls,STRDisPshu,STRDisPulu
+DisasmUnaryNames    fdb     STRDisB_zero,STRDisFcb,STRDisFcb,STRDisB_com
+                    fdb     STRDisB_lsr,STRDisFcb,STRDisB_ror,STRDisB_asr
+                    fdb     STRDisB_asl,STRDisB_rol,STRDisB_dec,STRDisFcb
+                    fdb     STRDisB_inc,STRDisB_tst,STRDisB_jmp,STRDisB_clr
+DisasmUnaryANames   fdb     STRDisA_nega,STRDisFcb,STRDisFcb,STRDisA_coma
+                    fdb     STRDisA_lsra,STRDisFcb,STRDisA_rora,STRDisA_asra
+                    fdb     STRDisA_asla,STRDisA_rola,STRDisA_deca,STRDisFcb
+                    fdb     STRDisA_inca,STRDisA_tsta,STRDisFcb,STRDisA_clra
+DisasmUnaryBNames   fdb     STRDisB_negb,STRDisFcb,STRDisFcb,STRDisB_comb
+                    fdb     STRDisB_lsrb,STRDisFcb,STRDisB_rorb,STRDisB_asrb
+                    fdb     STRDisB_aslb,STRDisB_rolb,STRDisB_decb,STRDisFcb
+                    fdb     STRDisB_incb,STRDisB_tstb,STRDisFcb,STRDisB_clrb
+DisasmANames        fdb     STRDisSuba,STRDisCmpa,STRDisSbca,STRDisSubd
+                    fdb     STRDisAnda,STRDisBita,STRDisLda,STRDisSta
+                    fdb     STRDisEora,STRDisAdca,STRDisOra,STRDisAdda
+                    fdb     STRDisCmpx,STRDisJsr,STRDisLdx,STRDisStx
+DisasmBNames        fdb     STRDisSubb,STRDisCmpb,STRDisSbcb,STRDisAddd
+                    fdb     STRDisAndb,STRDisBitb,STRDisLdb,STRDisStb
+                    fdb     STRDisEorb,STRDisAdcb,STRDisOrb,STRDisAddb
+                    fdb     STRDisLdd,STRDisStd,STRDisLdu,STRDisStu
+DisasmRegisterNames fdb     STRDisD,STRDisX,STRDisY,STRDisU
+                    fdb     STRDisS,STRDisPC,STRDisUnknownReg,STRDisUnknownReg
+                    fdb     STRDisAReg,STRDisBReg,STRDisCC,STRDisDP
+                    fdb     STRDisUnknownReg,STRDisUnknownReg
+                    fdb     STRDisUnknownReg,STRDisUnknownReg
+DisasmIndexRegisters fcc    "XYUS"
+STRDisBra           fcc     "BRA\0"
+STRDisBrn           fcc     "BRN\0"
+STRDisBhi           fcc     "BHI\0"
+STRDisBls           fcc     "BLS\0"
+STRDisBcc           fcc     "BCC\0"
+STRDisBcs           fcc     "BCS\0"
+STRDisBne           fcc     "BNE\0"
+STRDisBeq           fcc     "BEQ\0"
+STRDisBvc           fcc     "BVC\0"
+STRDisBvs           fcc     "BVS\0"
+STRDisBpl           fcc     "BPL\0"
+STRDisBmi           fcc     "BMI\0"
+STRDisBge           fcc     "BGE\0"
+STRDisBlt           fcc     "BLT\0"
+STRDisBgt           fcc     "BGT\0"
+STRDisBle           fcc     "BLE\0"
+STRDisLbra          fcc     "LBRA\0"
+STRDisLbsr          fcc     "LBSR\0"
+STRDisLbrn          fcc     "LBRN\0"
+STRDisLbhi          fcc     "LBHI\0"
+STRDisLbls          fcc     "LBLS\0"
+STRDisLbcc          fcc     "LBCC\0"
+STRDisLbcs          fcc     "LBCS\0"
+STRDisLbne          fcc     "LBNE\0"
+STRDisLbeq          fcc     "LBEQ\0"
+STRDisLbvc          fcc     "LBVC\0"
+STRDisLbvs          fcc     "LBVS\0"
+STRDisLbpl          fcc     "LBPL\0"
+STRDisLbmi          fcc     "LBMI\0"
+STRDisLbge          fcc     "LBGE\0"
+STRDisLblt          fcc     "LBLT\0"
+STRDisLbgt          fcc     "LBGT\0"
+STRDisLble          fcc     "LBLE\0"
+STRDisLeax          fcc     "LEAX\0"
+STRDisLeay          fcc     "LEAY\0"
+STRDisLeas          fcc     "LEAS\0"
+STRDisLeau          fcc     "LEAU\0"
+STRDisPshs          fcc     "PSHS\0"
+STRDisPuls          fcc     "PULS\0"
+STRDisPshu          fcc     "PSHU\0"
+STRDisPulu          fcc     "PULU\0"
 
 ;	----------------------------------------------------------------------------------------------------
 CMDHelp				fcc 	"?\0"
@@ -3286,6 +4651,7 @@ CMDAndi				fcc 	"ANDI\0"
 CMDBset				fcc 	"BSET\0"
 CMDBclr				fcc 	"BCLR\0"
 CMDDump				fcc 	"DUMP\0"
+CMDDisasm           fcc     "DISASM\0"
 CMDCopy				fcc 	"COPY\0"
 CMDPIADR			fcc		"SETPIA\0"
 CMDPIARD			fcc		"RDPIA\0"
@@ -3330,6 +4696,8 @@ DispatchCommands	fdb 	CMDHelp
 					fdb		mnBclr
 					fdb 	CMDDump
 					fdb		mnDump
+					fdb     CMDDisasm
+                    fdb     mnDisasm
 					fdb 	CMDCopy
 					fdb		mnCopy
 					fdb		CMDPIADR

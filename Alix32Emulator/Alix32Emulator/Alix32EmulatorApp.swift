@@ -16,14 +16,14 @@ struct Alix32EmulatorApp: App {
             ContentView(controller: controller)
         }
         
-        // Fenêtre secondaire optionnelle (Registres MC6809)
-        Window("Registres MC6809", id: "registers") {
+        // Optional secondary window (MC6809 registers)
+        Window("MC6809 Registers", id: "registers") {
             RegistersView(controller: controller)
         }
         .windowResizability(.contentSize)
         
-        // Nouvelle fenêtre Inspecteur Mémoire
-        Window("Mémoire Alix-32", id: "memory") {
+        // Memory inspector window
+        Window("Alix-32 Memory", id: "memory") {
             MemoryView(controller: controller)
         }
         .windowResizability(.contentSize)

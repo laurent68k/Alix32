@@ -183,7 +183,7 @@ enum Disassembler6809 {
             }
         }
         
-        // Page $00 (opcodes standard 1 octet)
+        // Page $00 (standard one-byte opcodes)
         switch opcode {
         case 0x00: return ("NEG", .dir);  case 0x03: return ("COM", .dir)
         case 0x04: return ("LSR", .dir);  case 0x06: return ("ROR", .dir)

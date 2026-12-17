@@ -1,0 +1,8 @@
+{
+  "files.associations": {
+    "*.asm": "asm.6x09",
+    "*.6809": "asm.6x09",
+    "*.6309": "asm.6x09",
+    "*.inc": "asm.6x09"
+  }
+}

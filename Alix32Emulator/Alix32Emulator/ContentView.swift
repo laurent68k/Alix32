@@ -23,11 +23,21 @@ struct ContentView: View {
 
                 Spacer()
 
-                Button("Registres") {
+                Picker("Firmware", selection: Binding<Firmware>(
+                    get: { controller.selectedFirmware },
+                    set: { controller.selectedFirmware = $0 }
+                )) {
+                    ForEach(Firmware.allCases) { firmware in
+                        Text(firmware.rawValue).tag(firmware)
+                    }
+                }
+                .pickerStyle(.menu)
+
+                Button("Registers") {
                     openWindow(id: "registers")
                 }
                 
-                Button("Mémoire") {
+                Button("Memory") {
                     openWindow(id: "memory")
                 }
                 
@@ -42,19 +52,11 @@ struct ContentView: View {
             Divider()
 
             ZStack {
-                Color( .black
-//                    red: 0.02,
-//                    green: 0.06,
-//                    blue: 0.02
-                )
+                Color(.black)
 
                 AlixTerminalView(controller: controller)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            
-//            AlixTerminalView(controller: controller)
-//                .frame(maxWidth: .infinity,
-//                       maxHeight: .infinity)
         }
         .frame(minWidth: 800, minHeight: 500)
     }

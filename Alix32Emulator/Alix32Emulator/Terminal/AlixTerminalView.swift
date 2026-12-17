@@ -28,7 +28,7 @@ struct AlixTerminalView: NSViewRepresentable {
         let terminal = TerminalView(frame: .zero, font: nil, options: options)
         
         
-        // Attacher le délégué pour capter le clavier et les événements du terminal
+        // Attach the delegate to capture keyboard input and terminal events
         terminal.terminalDelegate = context.coordinator
         
         // Police et couleurs style DEC VT100 (phosphore vert P31)
@@ -40,13 +40,13 @@ struct AlixTerminalView: NSViewRepresentable {
         terminal.nativeBackgroundColor = decBackground
         terminal.caretColor = decGreen
         
-        // Taille correspondant exactement à 80 x 24
+        // Size the terminal to exactly 80 x 24
         let optimalSize = terminal.getOptimalFrameSize()
         terminal.setFrameSize(optimalSize.size)
         
         controller.terminalView = terminal
         
-        // Donner automatiquement le focus clavier au terminal au lancement
+        // Automatically give the terminal keyboard focus on launch
         DispatchQueue.main.async {
             terminal.window?.makeFirstResponder(terminal)
         }
@@ -68,7 +68,7 @@ struct AlixTerminalView: NSViewRepresentable {
     func updateNSView(_ nsView: TerminalView, context: Context) {
     }
     
-    // MARK: - Coordinator (Pont entre SwiftTerm et EmulatorController)
+    // MARK: - Coordinator (bridge between SwiftTerm and EmulatorController)
     class Coordinator: NSObject, TerminalViewDelegate {
         var controller: EmulatorController
         
@@ -76,14 +76,14 @@ struct AlixTerminalView: NSViewRepresentable {
             self.controller = controller
         }
         
-        // Appelé à chaque frappe clavier dans le terminal
+        // Called for each keystroke in the terminal
         func send(source: TerminalView, data: ArraySlice<UInt8>) {
-            // Transmet les octets saisis (ASCII / séquences d'échappement) au contrôleur
+            // Forward typed bytes (ASCII / escape sequences) to the controller
             controller.receiveInput(Array(data))
         }
         
         func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-            // Utile si vous devez notifier l'émulateur d'un changement de taille (ex: 80x24)
+            // Useful if the emulator needs to be notified of a size change (e.g. 80x24)
         }
         
         func setTerminalTitle(source: TerminalView, title: String) {}

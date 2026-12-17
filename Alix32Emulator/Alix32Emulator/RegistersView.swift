@@ -11,14 +11,14 @@ import SwiftUI
 struct RegistersView: View {
     var controller: EmulatorController
     
-    // Calcul de D (concaténation 16 bits de A et B)
+    // Calculate D (the 16-bit concatenation of A and B)
     private var regD: UInt16 {
         (UInt16(controller.registers.a) << 8) | UInt16(controller.registers.b)
     }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            // Barre d'outils rapide de débogage
+            // Quick debugging toolbar
             HStack {
                 Button("Step (1 instr)") { controller.step() }
                 Button("Pause") { controller.pause() }
@@ -28,9 +28,9 @@ struct RegistersView: View {
             
             Divider()
             
-            // Encart d'instruction courante pointée par PC
+            // Current instruction pointed to by PC
             VStack(alignment: .leading, spacing: 4) {
-                Text("Instruction courante (PC)")
+                Text("Current Instruction (PC)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 
@@ -55,8 +55,8 @@ struct RegistersView: View {
 
             Divider()
             
-            // Registres 16 bits
-            Text("Registres 16 bits")
+            // 16-bit registers
+            Text("16-bit Registers")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             
@@ -77,8 +77,8 @@ struct RegistersView: View {
             
             Divider()
             
-            // Registres 8 bits
-            Text("Registres 8 bits")
+            // 8-bit registers
+            Text("8-bit Registers")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             
@@ -90,7 +90,7 @@ struct RegistersView: View {
             
             Divider()
             
-            // Drapeaux du registre Condition Code (CC)
+            // Condition Code (CC) register flags
             Text(String(format: "Condition Codes (CC = $%02X)", controller.registers.cc))
                 .font(.caption)
                 .foregroundStyle(.secondary)

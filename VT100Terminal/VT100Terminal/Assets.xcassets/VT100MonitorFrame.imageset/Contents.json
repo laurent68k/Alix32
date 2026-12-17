@@ -1,0 +1,18 @@
+{
+  "images" : [
+    {
+      "filename" : "vt100-monitor-frame.png",
+      "idiom" : "universal",
+      "scale" : "1x"
+    },
+    {
+      "filename" : "vt100-monitor-frame@2x.png",
+      "idiom" : "universal",
+      "scale" : "2x"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}

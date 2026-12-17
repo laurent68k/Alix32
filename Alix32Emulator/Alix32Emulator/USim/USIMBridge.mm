@@ -66,6 +66,11 @@ public:
     std::vector<Byte> data;
 
     AlixROM(const uint8_t *bytes, size_t len) : GenericMemory(0x4000), data(0x4000, 0xFF) {
+        replaceContents(bytes, len);
+    }
+
+    void replaceContents(const uint8_t *bytes, size_t len) {
+        std::fill(data.begin(), data.end(), 0xFF);
         if (bytes != nullptr && len > 0) {
             memcpy(data.data(), bytes, std::min(len, size_t(0x4000)));
         }
@@ -110,8 +115,12 @@ public:
 
 - (void)loadROM:(NSData *)romData atAddress:(uint16_t)address {
     const uint8_t *bytes = (const uint8_t *)romData.bytes;
-    _rom = std::make_shared<AlixROM>(bytes, romData.length);
-    _cpu->attach(_rom, 0xC000, ~0x3FFF);
+    if (_rom) {
+        _rom->replaceContents(bytes, romData.length);
+    } else {
+        _rom = std::make_shared<AlixROM>(bytes, romData.length);
+        _cpu->attach(_rom, 0xC000, ~0x3FFF);
+    }
 }
 
 - (void)reset {

@@ -15,13 +15,13 @@ struct MemoryView: View {
     @State private var addressInput: String = "0000"
     @State private var bytes: [UInt8] = Array(repeating: 0, count: 256)
     
-    private let pageSize = 256 // 16 lignes de 16 octets
+    private let pageSize = 256 // 16 rows of 16 bytes
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // 1. Barre de navigation par adresse et accès rapides
+            // 1. Address navigation and quick access
             HStack(spacing: 8) {
-                Text("Adresse ($):")
+                Text("Address ($):")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 
@@ -31,14 +31,14 @@ struct MemoryView: View {
                     .frame(width: 72)
                     .onSubmit { jumpToInput() }
                 
-                Button("Aller") { jumpToInput() }
+                Button("Go") { jumpToInput() }
                 
                 Divider().frame(height: 16)
                 
-                // Raccourcis matériels Alix-32 et registres
+                // Alix-32 hardware and register shortcuts
                 Button("RAM $0000") { jump(to: 0x0000) }
                 Button("ROM $C000") { jump(to: 0xC000) }
-                Button("Vecteurs")  { jump(to: 0xFFF0) }
+                Button("Vectors")  { jump(to: 0xFFF0) }
                 Button("PC")        { jump(to: controller.registers.pc) }
                 Button("S")         { jump(to: controller.registers.s) }
                 
@@ -47,7 +47,7 @@ struct MemoryView: View {
                 Button("Refresh") { reloadMemory() }
             }
             
-            // 2. Navigation page précédente / suivante
+            // 2. Previous / next page navigation
             HStack {
                 Button("◀ -256 ($0100)") {
                     jump(to: baseAddress &- 0x0100)
@@ -58,7 +58,7 @@ struct MemoryView: View {
                 
                 Spacer()
                 
-                Text(String(format: "Plage : $%04X – $%04X", baseAddress, baseAddress &+ UInt16(pageSize - 1)))
+                Text(String(format: "Range: $%04X – $%04X", baseAddress, baseAddress &+ UInt16(pageSize - 1)))
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(.secondary)
                 
@@ -74,12 +74,12 @@ struct MemoryView: View {
             
             Divider()
             
-            // 3. En-tête des colonnes
+            // 3. Column header
             Text("ADDR   00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F   ASCII")
                 .font(.system(.caption, design: .monospaced).bold())
                 .foregroundStyle(.secondary)
             
-            // 4. Grille Hexadécimal + ASCII (16 lignes x 16 octets)
+            // 4. Hexadecimal + ASCII grid (16 rows x 16 bytes)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(0..<16, id: \.self) { row in
@@ -105,7 +105,7 @@ struct MemoryView: View {
         .padding()
         .frame(width: 660, height: 430)
         .onAppear { reloadMemory() }
-        // Rafraîchit automatiquement la vue mémoire à chaque changement de registres (Step, Pause, Reset)
+        // Automatically refresh the memory view whenever registers change (Step, Pause, Reset)
         .onChange(of: controller.registers.pc) { _, _ in
             reloadMemory()
         }
@@ -144,11 +144,11 @@ private struct MemoryRowView: View {
     
     var body: some View {
         HStack(spacing: 0) {
-            // Adresse de début de ligne
+            // Row start address
             Text(String(format: "$%04X  ", address))
                 .foregroundStyle(.green)
             
-            // 16 octets cliquables
+            // 16 clickable bytes
             ForEach(0..<16, id: \.self) { col in
                 let byteAddr = address &+ UInt16(col)
                 let val = col < bytes.count ? bytes[col] : 0
@@ -167,7 +167,7 @@ private struct MemoryRowView: View {
                         set: { if !$0 { editingCol = nil } }
                     ), arrowEdge: .bottom) {
                         VStack(spacing: 8) {
-                            Text(String(format: "Modifier $%04X", byteAddr))
+                            Text(String(format: "Edit $%04X", byteAddr))
                                 .font(.caption.bold())
                             
                             TextField("00", text: $hexInput)
@@ -180,7 +180,7 @@ private struct MemoryRowView: View {
                                 }
                             
                             HStack(spacing: 8) {
-                                Button("Annuler") { editingCol = nil }
+                                Button("Cancel") { editingCol = nil }
                                 Button("OK") { commitEdit(address: byteAddr) }
                                     .buttonStyle(.borderedProminent)
                             }
@@ -193,7 +193,7 @@ private struct MemoryRowView: View {
             
             Text(" ")
             
-            // Représentation ASCII imprimable
+            // Printable ASCII representation
             Text(asciiString)
                 .foregroundStyle(.cyan)
         }

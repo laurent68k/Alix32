@@ -8,11 +8,23 @@
 import SwiftUI
 import SwiftTerm
 
+enum Firmware: String, CaseIterable, Identifiable {
+    case alix32Mon = "Alix32Mon"
+    case cocoBasic = "CocoBasic"
+
+    var id: String { rawValue }
+}
+
 @Observable
 class EmulatorController: NSObject, USIMSerialDelegate {
     
-    private let FIRMWARE_NAME = "Alix32Mon"
-    //private let FIRMWARE_NAME = "CocoBasic"
+    var selectedFirmware: Firmware = .alix32Mon {
+        didSet {
+            if oldValue != selectedFirmware {
+                loadFirmware()
+            }
+        }
+    }
     
     weak var terminalView: TerminalView?
     private let usim = USIMBridge()
@@ -20,7 +32,7 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     private var tickCounter = 0
     var currentInstruction = DisassembledInstruction(address: 0, bytes: [], mnemonic: "---", operand: "")
 
-    // État des registres exposé à toutes les fenêtres SwiftUI
+    // Register state exposed to all SwiftUI windows
     var registers = MC6809Registers()
     
     override init() {
@@ -38,14 +50,14 @@ class EmulatorController: NSObject, USIMSerialDelegate {
         currentInstruction = Disassembler6809.disassemble(at: registers.pc, bytes: [UInt8](data))
      }
     
-    // Reçoit les octets émis par le 6809 et les affiche dans SwiftTerm
+    // Receives bytes transmitted by the 6809 and displays them in SwiftTerm
     func didTransmitByte(_ byte: UInt8) {
         DispatchQueue.main.async {
             self.terminalView?.feed(byteArray: [byte])
         }
     }
     
-    // Envoie les touches tapées dans SwiftTerm vers le 6809
+    // Sends keystrokes entered in SwiftTerm to the 6809
     func receiveInput(_ bytes: [UInt8]) {
         for byte in bytes {
             usim.receiveSerialByte(byte)
@@ -53,7 +65,7 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     }
     
     func run() {
-        // Boucle d'exécution cadencée (ex: 5000 instructions toutes les 10 ms)
+        // Throttled execution loop (e.g. 5000 instructions every 10 ms)
         runTimer?.invalidate()
         runTimer = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -73,14 +85,14 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     }
     
     func step() {
-        // 1. Arrête l'exécution continue si elle est active (sans effacer l'écran)
+        // 1. Stop continuous execution if active (without clearing the screen)
         runTimer?.invalidate()
         runTimer = nil
         
-        // 2. Exécute exactement 1 instruction du 6809
+        // 2. Execute exactly one 6809 instruction
         usim.stepInstructions(1)
         
-        // 3. Met à jour les registres et le désassemblage de PC
+        // 3. Update the registers and disassembly at PC
         refreshRegisters()
     }
     
@@ -105,20 +117,27 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     
     func writeMemory(byte: UInt8, at address: UInt16) {
         usim.writeByte(byte, atAddress: address)
-        // Rafraîchit aussi le désassemblage si l'utilisateur a modifié l'instruction pointée par PC
+        // Also refresh the disassembly if the user modified the instruction at PC
         refreshRegisters()
     }
 
     
     fileprivate func loadROM() {
-        guard let fileURL = Bundle.main.url(forResource: FIRMWARE_NAME, withExtension: "bin"),
+        guard let fileURL = Bundle.main.url(forResource: selectedFirmware.rawValue, withExtension: "bin"),
               let romData = try? Data(contentsOf: fileURL) else {
             sendOutput("Error : Unable to load the embedded firmware.\r\n")
             return
         }
         
-        // Charge la ROM en haut de mémoire (exemple : 0xE000 pour une ROM de 8 Ko)
+        // Load the ROM at the top of memory (e.g. 0xE000 for an 8 KB ROM)
         let loadAddress = UInt16(0x10000 - romData.count)
         usim.loadROM(romData, atAddress: loadAddress)
+    }
+
+    private func loadFirmware() {
+        runTimer?.invalidate()
+        runTimer = nil
+        loadROM()
+        reset()
     }
 }
