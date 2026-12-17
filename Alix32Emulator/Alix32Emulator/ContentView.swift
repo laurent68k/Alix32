@@ -11,6 +11,7 @@ import SwiftTerm
 struct ContentView: View {
 
     var controller = EmulatorController()
+    @State private var selectedTheme: TerminalTheme = .dec
     @Environment(\.openWindow) private var openWindow
     
     var body: some View {
@@ -18,8 +19,6 @@ struct ContentView: View {
         VStack(spacing: 0) {
 
             HStack {
-                Text("Alix-32 Emulator")
-                    .font(.headline)
 
                 Spacer()
 
@@ -29,6 +28,13 @@ struct ContentView: View {
                 )) {
                     ForEach(Firmware.allCases) { firmware in
                         Text(firmware.rawValue).tag(firmware)
+                    }
+                }
+                .pickerStyle(.menu)
+
+                Picker("Theme", selection: $selectedTheme) {
+                    ForEach(TerminalTheme.allCases) { theme in
+                        Text(theme.title).tag(theme)
                     }
                 }
                 .pickerStyle(.menu)
@@ -52,13 +58,20 @@ struct ContentView: View {
             Divider()
 
             ZStack {
-                Color(.black)
+                Color(nsColor: selectedTheme.windowBackgroundColor)
 
-                AlixTerminalView(controller: controller)
+                AlixTerminalView(controller: controller, theme: selectedTheme)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 800, minHeight: 500)
+        .foregroundStyle(.white)
+        .tint(.green)
+        .preferredColorScheme(.dark)
+        .background(
+            Color(nsColor: selectedTheme.windowBackgroundColor)
+                .ignoresSafeArea()
+        )
     }
 }
 

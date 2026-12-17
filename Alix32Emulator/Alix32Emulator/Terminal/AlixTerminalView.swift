@@ -12,6 +12,7 @@ import SwiftTerm
 struct AlixTerminalView: NSViewRepresentable {
 
     var controller: EmulatorController
+    var theme: TerminalTheme
     
     func makeCoordinator() -> Coordinator {
         Coordinator(controller: controller)
@@ -31,14 +32,8 @@ struct AlixTerminalView: NSViewRepresentable {
         // Attach the delegate to capture keyboard input and terminal events
         terminal.terminalDelegate = context.coordinator
         
-        // Police et couleurs style DEC VT100 (phosphore vert P31)
         terminal.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        let decGreen = NSColor(red: 0.20, green: 1.0, blue: 0.20, alpha: 1.0)
-        let decBackground = NSColor(red: 0.02, green: 0.06, blue: 0.02, alpha: 1.0)
-
-        terminal.nativeForegroundColor = decGreen
-        terminal.nativeBackgroundColor = decBackground
-        terminal.caretColor = decGreen
+        apply(theme: theme, to: terminal)
         
         // Size the terminal to exactly 80 x 24
         let optimalSize = terminal.getOptimalFrameSize()
@@ -66,6 +61,13 @@ struct AlixTerminalView: NSViewRepresentable {
     }
     
     func updateNSView(_ nsView: TerminalView, context: Context) {
+        apply(theme: theme, to: nsView)
+    }
+
+    private func apply(theme: TerminalTheme, to terminal: TerminalView) {
+        terminal.nativeForegroundColor = theme.foregroundColor
+        terminal.nativeBackgroundColor = theme.backgroundColor
+        terminal.caretColor = theme.caretColor
     }
     
     // MARK: - Coordinator (bridge between SwiftTerm and EmulatorController)
