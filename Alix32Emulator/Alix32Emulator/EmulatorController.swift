@@ -15,6 +15,23 @@ enum Firmware: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum TimerInterruptSelection: String, CaseIterable, Identifiable {
+    case nmi
+    case irq
+    case firq
+
+    var id: String { rawValue }
+    var title: String { rawValue.uppercased() }
+
+    var bridgeValue: USIMTimerInterruptType {
+        switch self {
+        case .nmi: return .NMI
+        case .irq: return .IRQ
+        case .firq: return .FIRQ
+        }
+    }
+}
+
 @Observable
 class EmulatorController: NSObject, USIMSerialDelegate {
     
@@ -30,6 +47,16 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     private let usim = USIMBridge()
     private var runTimer: Timer?
     private var tickCounter = 0
+    var timerEnabled = false {
+        didSet {
+            usim.setTimerEnabled(timerEnabled)
+        }
+    }
+    var timerInterruptSelection: TimerInterruptSelection = .irq {
+        didSet {
+            usim.setTimerInterruptType(timerInterruptSelection.bridgeValue)
+        }
+    }
     var currentInstruction = DisassembledInstruction(address: 0, bytes: [], mnemonic: "---", operand: "")
 
     // Register state exposed to all SwiftUI windows

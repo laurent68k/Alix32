@@ -25,6 +25,12 @@ typedef struct {
     uint8_t  cc;
 } MC6809Registers;
 
+typedef NS_ENUM(NSInteger, USIMTimerInterruptType) {
+    USIMTimerInterruptTypeNMI,
+    USIMTimerInterruptTypeIRQ,
+    USIMTimerInterruptTypeFIRQ
+};
+
 @protocol USIMSerialDelegate <NSObject>
 - (void)didTransmitByte:(uint8_t)byte;
 @end
@@ -36,6 +42,8 @@ typedef struct {
 - (void)loadROM:(NSData *)romData atAddress:(uint16_t)address;
 - (void)reset;
 - (void)stepInstructions:(NSInteger)count;
+- (void)setTimerEnabled:(BOOL)enabled;
+- (void)setTimerInterruptType:(USIMTimerInterruptType)type;
 - (void)receiveSerialByte:(uint8_t)byte;
 - (MC6809Registers)getRegisters;
 - (NSData *)readBytesAtAddress:(uint16_t)address length:(NSUInteger)length;

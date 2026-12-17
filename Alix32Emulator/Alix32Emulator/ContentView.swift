@@ -10,7 +10,7 @@ import SwiftTerm
 
 struct ContentView: View {
 
-    var controller = EmulatorController()
+    @Bindable var controller: EmulatorController
     @State private var selectedTheme: TerminalTheme = .dec
     @Environment(\.openWindow) private var openWindow
     
@@ -55,16 +55,49 @@ struct ContentView: View {
             }
             .padding()
 
+            HStack(spacing: 16) {
+                Toggle("Timer (60 Hz)", isOn: $controller.timerEnabled)
+                    .toggleStyle(.switch)
+
+                Picker("Interrupt", selection: $controller.timerInterruptSelection) {
+                    ForEach(TimerInterruptSelection.allCases) { source in
+                        Text(source.title).tag(source)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 220)
+
+                Spacer()
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+
             Divider()
 
             ZStack {
                 Color(nsColor: selectedTheme.windowBackgroundColor)
 
-                AlixTerminalView(controller: controller, theme: selectedTheme)
+                ZStack(alignment: .topLeading) {
+                    Image("AlixMonitorFrame")
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 730, height: 520)
+
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(Color(nsColor: selectedTheme.backgroundColor))
+                        .frame(width: 638, height: 385)
+                        .offset(x: 46, y: 39)
+
+                    AlixTerminalView(controller: controller, theme: selectedTheme)
+                        .fixedSize()
+                        .scaleEffect(0.97)
+                        .offset(x: 45, y: 40)
+                }
+                .frame(width: 730, height: 520)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 800, minHeight: 500)
+        .frame(minWidth: 950, minHeight: 600)
         .foregroundStyle(.white)
         .tint(.green)
         .preferredColorScheme(.dark)

@@ -12,9 +12,77 @@
 #include <vector>
 #include <algorithm>
 
+enum class AlixInterruptType {
+    nmi,
+    irq,
+    firq
+};
+
+class AlixPeriodicTimer : public ActiveDevice {
+public:
+    static constexpr uint32_t cpuFrequencyHz = 1'000'000;
+    static constexpr uint32_t interruptFrequencyHz = 60;
+    static constexpr uint32_t cyclesPerInterrupt =
+        (cpuFrequencyHz + interruptFrequencyHz / 2) / interruptFrequencyHz;
+
+    void setEnabled(bool value) {
+        enabled = value;
+        elapsedCycles = 0;
+        interruptPending = false;
+    }
+
+    void setInterruptType(AlixInterruptType value) {
+        if (interruptType != value) {
+            interruptType = value;
+            elapsedCycles = 0;
+            interruptPending = false;
+        }
+    }
+
+    bool isPendingFor(AlixInterruptType type) const {
+        return enabled && interruptPending && interruptType == type;
+    }
+
+    void acknowledge() {
+        interruptPending = false;
+    }
+
+    void reset() override {
+        elapsedCycles = 0;
+        interruptPending = false;
+    }
+
+    void tick(uint8_t cycles) override {
+        if (!enabled) {
+            return;
+        }
+
+        elapsedCycles += cycles;
+        if (elapsedCycles >= cyclesPerInterrupt) {
+            elapsedCycles %= cyclesPerInterrupt;
+            interruptPending = true;
+        }
+    }
+
+private:
+    bool enabled = false;
+    bool interruptPending = false;
+    uint32_t elapsedCycles = 0;
+    AlixInterruptType interruptType = AlixInterruptType::irq;
+};
+
 // Sous-classe de mc6809 pour accéder aux registres protected sans modifier USIM
 class Alix6809 : public mc6809 {
+private:
+    std::shared_ptr<AlixPeriodicTimer> timer;
+
 public:
+    explicit Alix6809(const std::shared_ptr<AlixPeriodicTimer>& timerDevice) : timer(timerDevice) {
+        NMI.bind([this] { return !this->timer->isPendingFor(AlixInterruptType::nmi); });
+        IRQ.bind([this] { return !this->timer->isPendingFor(AlixInterruptType::irq); });
+        FIRQ.bind([this] { return !this->timer->isPendingFor(AlixInterruptType::firq); });
+    }
+
     MC6809Registers dumpRegisters() const {
         MC6809Registers regs;
         regs.pc = pc;
@@ -27,6 +95,22 @@ public:
         regs.dp = dp;
         regs.cc = cc; // Note : si cc est un Byte direct dans votre mc6809.h, utilisez `cc`
         return regs;
+    }
+
+protected:
+    void do_nmi() override {
+        mc6809::do_nmi();
+        timer->acknowledge();
+    }
+
+    void do_irq() override {
+        mc6809::do_irq();
+        timer->acknowledge();
+    }
+
+    void do_firq() override {
+        mc6809::do_firq();
+        timer->acknowledge();
     }
 };
 
@@ -87,6 +171,7 @@ public:
 
 @implementation USIMBridge {
     std::unique_ptr<Alix6809> _cpu;
+    std::shared_ptr<AlixPeriodicTimer> _timer;
     std::shared_ptr<RAM> _ram;
     std::shared_ptr<AlixROM> _rom;
     std::shared_ptr<AlixSerialDevice> _serial;
@@ -95,7 +180,9 @@ public:
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _cpu = std::make_unique<Alix6809>();
+        _timer = std::make_shared<AlixPeriodicTimer>();
+        _cpu = std::make_unique<Alix6809>(_timer);
+        _cpu->attach(_timer);
         
         // RAM : 32 Ko ($0000 - $7FFF)
         _ram = std::make_shared<RAM>(0x8000);
@@ -133,6 +220,25 @@ public:
 - (void)stepInstructions:(NSInteger)count {
     for (NSInteger i = 0; i < count; i++) {
         _cpu->tick();
+    }
+}
+
+- (void)setTimerEnabled:(BOOL)enabled {
+    _timer->setEnabled(enabled);
+}
+
+- (void)setTimerInterruptType:(USIMTimerInterruptType)type {
+    switch (type) {
+        case USIMTimerInterruptTypeNMI:
+            _timer->setInterruptType(AlixInterruptType::nmi);
+            break;
+        case USIMTimerInterruptTypeFIRQ:
+            _timer->setInterruptType(AlixInterruptType::firq);
+            break;
+        case USIMTimerInterruptTypeIRQ:
+        default:
+            _timer->setInterruptType(AlixInterruptType::irq);
+            break;
     }
 }
 
