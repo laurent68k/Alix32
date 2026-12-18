@@ -59,6 +59,12 @@
 ;	----------------------------------------------------------------------------------------------------
 ;	2012/09/04	-	Created
 ;	----------------------------------------------------------------------------------------------------
+
+;   Comment following the board
+.define ALIX32BOARD
+;.define GRANTBOARD
+
+;	----------------------------------------------------------------------------------------------------
 RamStart			equ	$0000
 RamEnd				equ	$7FFF
 Cartridge           equ $8000
@@ -69,6 +75,7 @@ Uart				equ	$BC00
 UartTDR				equ Uart+1
 UartRDR				equ Uart+1
 ;	----------------------------------------------------------------------------------------------------
+.ifndef  GRANTBOARD
 Pia					equ	$BC20
 PiaDDRA				equ	Pia
 PiaORA				equ	Pia
@@ -78,6 +85,7 @@ PiaORB				equ	Pia+2
 PiaCRB				equ	Pia+3
 PIA_INPUTS			equ	$00
 PIA_OUTUTS			equ	$FF
+.endif
 ;	----------------------------------------------------------------------------------------------------
 Major				equ	RomStart+$06
 Minor				equ	RomStart+$07
@@ -123,6 +131,7 @@ BootUSP				equ	BootSSP-STACK_SIZE_S					;	size = 64 bytes
 ;	----------------------------------------------------------------------------------------------------
 ;	BOTTOM RAM
 
+.MEMTYPE RAM
                     ORG $0000
                     
 RamSize				rmb	2										;	Size of RAM
@@ -176,6 +185,7 @@ TicScanCount        rmb 1
 ;	----------------------------------------------------------------------------------------------------
 ;	Start of System ROM
 
+.MEMTYPE ROM
 					org		RomStart					
 					
 					bra		OSStart
@@ -283,6 +293,8 @@ MemCheckEnd:
 					tfr		x,u							;	Set the user stack
 					
                     ;	Add initialization for any additional hardware here
+.ifndef  GRANTBOARD                    
+                    ;   PIA 6821
 					;	Set port as input
 					lda		#%11111011                  ;	Clear the DDR control bit to access the DDR
 					anda	PiaCRA
@@ -306,6 +318,7 @@ MemCheckEnd:
                     lda		#%00000100                  ;	Set the DDR bit to access the data register next
 					ora		PiaCRB
 					sta		PiaCRB			
+.endif
 
                     ;   Is an automatic cartridge inserted? Code = AT
                     lda		MagicCartHigh
