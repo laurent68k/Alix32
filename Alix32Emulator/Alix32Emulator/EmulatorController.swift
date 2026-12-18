@@ -11,6 +11,7 @@ import SwiftTerm
 enum Firmware: String, CaseIterable, Identifiable {
     case alix32Mon = "Alix32Mon"
     case cocoBasic = "CocoBasic"
+    case sbc6809GMon = "SBC6809GMon"
 
     var id: String { rawValue }
 }
@@ -35,6 +36,10 @@ enum TimerInterruptSelection: String, CaseIterable, Identifiable {
 @Observable
 class EmulatorController: NSObject, USIMSerialDelegate {
     
+    private(set) var hardwareConfigurations: [HardwareConfiguration] = []
+    private(set) var selectedHardware: HardwareConfiguration?
+    var hardwareError: String?
+
     var selectedFirmware: Firmware = .alix32Mon {
         didSet {
             if oldValue != selectedFirmware {
@@ -65,10 +70,45 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     override init() {
         super.init()
         usim.delegate = self
-        
-        self.loadROM()
+
+        do {
+            hardwareConfigurations = try HardwareConfiguration.loadBundled()
+            if let initialHardware = hardwareConfigurations.first {
+                try applyHardware(initialHardware)
+                selectedHardware = initialHardware
+            }
+        } catch {
+            hardwareError = error.localizedDescription
+        }
+
+        if selectedHardware != nil {
+            loadROM()
+        }
         usim.reset()
-        self.refreshRegisters()
+        refreshRegisters()
+    }
+
+    func selectHardware(named name: String) {
+        guard let hardware = hardwareConfigurations.first(where: { $0.name == name }) else {
+            return
+        }
+        runTimer?.invalidate()
+        runTimer = nil
+        do {
+            try applyHardware(hardware)
+            selectedHardware = hardware
+            hardwareError = nil
+            loadROM()
+            reset()
+        } catch {
+            hardwareError = error.localizedDescription
+        }
+    }
+
+    private func applyHardware(_ hardware: HardwareConfiguration) throws {
+        try usim.configureHardware(hardware.devices.map(\.bridgeValue))
+        usim.setTimerEnabled(timerEnabled)
+        usim.setTimerInterruptType(timerInterruptSelection.bridgeValue)
     }
     
     func refreshRegisters() {
@@ -150,15 +190,28 @@ class EmulatorController: NSObject, USIMSerialDelegate {
 
     
     fileprivate func loadROM() {
-        guard let fileURL = Bundle.main.url(forResource: selectedFirmware.rawValue, withExtension: "bin"),
-              let romData = try? Data(contentsOf: fileURL) else {
-            sendOutput("Error : Unable to load the embedded firmware.\r\n")
+        guard let rom = selectedHardware?.firmwareROM,
+              let address = rom.addressValue,
+              address <= 0xFFFF else {
+            hardwareError = "La configuration matérielle sélectionnée ne fournit pas d’adresse de ROM valide."
             return
         }
-        
-        // Load the ROM at the top of memory (e.g. 0xE000 for an 8 KB ROM)
-        let loadAddress = UInt16(0x10000 - romData.count)
-        usim.loadROM(romData, atAddress: loadAddress)
+
+        guard let size = rom.size,
+              let fileURL = Bundle.main.url(forResource: selectedFirmware.rawValue, withExtension: "bin") else {
+            hardwareError = "Le firmware ou la taille de ROM de la configuration est introuvable."
+            return
+        }
+        do {
+            let romData = try Data(contentsOf: fileURL)
+            guard romData.count <= size else {
+                hardwareError = "Le firmware dépasse la taille de ROM définie pour « \(selectedHardware?.name ?? "") »."
+                return
+            }
+            usim.loadROM(romData, atAddress: UInt16(address))
+        } catch {
+            hardwareError = "Impossible de charger le firmware : \(error.localizedDescription)"
+        }
     }
 
     private func loadFirmware() {

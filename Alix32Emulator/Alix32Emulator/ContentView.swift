@@ -22,6 +22,16 @@ struct ContentView: View {
 
                 Spacer()
 
+                Picker("Hardware", selection: Binding<String>(
+                    get: { controller.selectedHardware?.name ?? "" },
+                    set: { controller.selectHardware(named: $0) }
+                )) {
+                    ForEach(controller.hardwareConfigurations) { hardware in
+                        Text(hardware.name).tag(hardware.name)
+                    }
+                }
+                .pickerStyle(.menu)
+
                 Picker("Firmware", selection: Binding<Firmware>(
                     get: { controller.selectedFirmware },
                     set: { controller.selectedFirmware = $0 }
@@ -105,6 +115,17 @@ struct ContentView: View {
             Color(nsColor: selectedTheme.windowBackgroundColor)
                 .ignoresSafeArea()
         )
+        .alert(
+            "Erreur de configuration matérielle",
+            isPresented: Binding(
+                get: { controller.hardwareError != nil },
+                set: { if !$0 { controller.hardwareError = nil } }
+            )
+        ) {
+            Button("OK") { controller.hardwareError = nil }
+        } message: {
+            Text(controller.hardwareError ?? "")
+        }
     }
 }
 

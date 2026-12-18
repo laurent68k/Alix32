@@ -40,6 +40,8 @@ typedef NS_ENUM(NSInteger, USIMTimerInterruptType) {
 @property (nonatomic, weak, nullable) id<USIMSerialDelegate> delegate;
 
 - (void)loadROM:(NSData *)romData atAddress:(uint16_t)address;
+- (BOOL)configureHardware:(NSArray<NSDictionary<NSString *, id> *> *)devices
+                    error:(NSError * _Nullable * _Nullable)error;
 - (void)reset;
 - (void)stepInstructions:(NSInteger)count;
 - (void)setTimerEnabled:(BOOL)enabled;

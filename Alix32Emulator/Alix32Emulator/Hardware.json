@@ -1,0 +1,40 @@
+[
+  {
+    "name": "Alix-32",
+    "devices": [
+      {
+        "type": "RAM",
+        "address": "0x0000",
+        "size": 32768
+      },
+      {
+        "type": "MC6850",
+        "address": "0xBC00"
+      },
+      {
+        "type": "ROM",
+        "address": "0xC000",
+        "size": 16384
+      }
+    ]
+  },
+  {
+    "name": "Grant'SBC",
+    "devices": [
+      {
+        "type": "RAM",
+        "address": "0x0000",
+        "size": 32768
+      },
+      {
+        "type": "MC6850",
+        "address": "0xA000"
+      },
+      {
+        "type": "ROM",
+        "address": "0xC000",
+        "size": 16384
+      }
+    ]
+  }
+]
