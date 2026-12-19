@@ -260,8 +260,7 @@ public:
             serial = std::make_shared<AlixSerialDevice>(static_cast<Word>(address));
             mappings.push_back({serial, static_cast<Word>(address), static_cast<Word>(~0x0001)});
         } else {
-            if (error) *error = configurationError([NSString stringWithFormat:@"Type de composant non pris en charge : %@.", type]);
-            return NO;
+            continue;
         }
     }
 

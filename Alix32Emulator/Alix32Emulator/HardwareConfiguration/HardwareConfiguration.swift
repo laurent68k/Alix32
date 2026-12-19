@@ -1,11 +1,5 @@
 import Foundation
 
-enum HardwareDeviceType: String, Codable, Hashable {
-    case ram = "RAM"
-    case rom = "ROM"
-    case mc6850 = "MC6850"
-}
-
 struct HardwareDeviceConfiguration: Codable {
     let type: HardwareDeviceType
     let address: String
@@ -16,7 +10,8 @@ struct HardwareDeviceConfiguration: Codable {
         return UInt32(address.dropFirst(2), radix: 16)
     }
 
-    var bridgeValue: [String: Any] {
+    var bridgeValue: [String: Any]? {
+        guard !isUnknown else { return nil }
         var value: [String: Any] = [
             "type": type.rawValue,
             "address": NSNumber(value: addressValue ?? 0)
@@ -25,6 +20,13 @@ struct HardwareDeviceConfiguration: Codable {
             value["size"] = NSNumber(value: size)
         }
         return value
+    }
+
+    var isUnknown: Bool {
+        if case .unknown = type {
+            return true
+        }
+        return false
     }
 }
 
@@ -48,6 +50,9 @@ struct HardwareConfiguration: Codable, Identifiable {
         var deviceTypes = Set<HardwareDeviceType>()
 
         for device in devices {
+            if device.isUnknown {
+                continue
+            }
             guard let address = device.addressValue, address <= 0xFFFF,
                   deviceTypes.insert(device.type).inserted else {
                 throw HardwareConfigurationError.invalidDevice(name, device.type.rawValue)
@@ -71,6 +76,8 @@ struct HardwareConfiguration: Codable, Identifiable {
                     throw HardwareConfigurationError.invalidDevice(name, device.type.rawValue)
                 }
                 size = 2
+            case .unknown:
+                continue
             }
 
             let end = address + size

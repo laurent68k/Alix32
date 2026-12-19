@@ -36,5 +36,28 @@
         "size": 16384
       }
     ]
+  },
+  {
+    "name": "ReadBoard-1",
+    "devices": [
+      {
+        "type": "RAM",
+        "address": "0x0000",
+        "size": 32768
+      },
+      {
+        "type": "MC6850",
+        "address": "0xD000"
+      },
+      {
+        "type": "MC6821",
+        "address": "0xD004"
+      },
+      {
+        "type": "ROM",
+        "address": "0xE000",
+        "size": 8192
+      }
+    ]
   }
 ]

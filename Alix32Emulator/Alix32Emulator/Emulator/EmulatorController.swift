@@ -8,31 +8,6 @@
 import SwiftUI
 import SwiftTerm
 
-enum Firmware: String, CaseIterable, Identifiable {
-    case alix32Mon = "Alix32Mon"
-    case cocoBasic = "CocoBasic"
-    case sbc6809GMon = "SBC6809GMon"
-
-    var id: String { rawValue }
-}
-
-enum TimerInterruptSelection: String, CaseIterable, Identifiable {
-    case nmi
-    case irq
-    case firq
-
-    var id: String { rawValue }
-    var title: String { rawValue.uppercased() }
-
-    var bridgeValue: USIMTimerInterruptType {
-        switch self {
-        case .nmi: return .NMI
-        case .irq: return .IRQ
-        case .firq: return .FIRQ
-        }
-    }
-}
-
 @Observable
 class EmulatorController: NSObject, USIMSerialDelegate {
     
@@ -106,7 +81,7 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     }
 
     private func applyHardware(_ hardware: HardwareConfiguration) throws {
-        try usim.configureHardware(hardware.devices.map(\.bridgeValue))
+        try usim.configureHardware(hardware.devices.compactMap(\.bridgeValue))
         usim.setTimerEnabled(timerEnabled)
         usim.setTimerInterruptType(timerInterruptSelection.bridgeValue)
     }
