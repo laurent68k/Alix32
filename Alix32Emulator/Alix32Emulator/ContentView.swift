@@ -56,6 +56,11 @@ struct ContentView: View {
                 Button("Memory") {
                     openWindow(id: "memory")
                 }
+
+                Button("MC6821") {
+                    openWindow(id: "mc6821")
+                }
+                .disabled(controller.mc6821States.isEmpty)
                 
                 Divider().frame(height: 16)
 

@@ -53,8 +53,9 @@ struct HardwareConfiguration: Codable, Identifiable {
             if device.isUnknown {
                 continue
             }
+            let allowsMultipleDevices = device.type == .mc6821
             guard let address = device.addressValue, address <= 0xFFFF,
-                  deviceTypes.insert(device.type).inserted else {
+                  allowsMultipleDevices || deviceTypes.insert(device.type).inserted else {
                 throw HardwareConfigurationError.invalidDevice(name, device.type.rawValue)
             }
 
@@ -76,6 +77,12 @@ struct HardwareConfiguration: Codable, Identifiable {
                     throw HardwareConfigurationError.invalidDevice(name, device.type.rawValue)
                 }
                 size = 2
+            case .mc6821:
+                guard device.size == nil, address & 3 == 0,
+                      address + 4 <= 0x10000 else {
+                    throw HardwareConfigurationError.invalidDevice(name, device.type.rawValue)
+                }
+                size = 4
             case .unknown:
                 continue
             }

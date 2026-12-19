@@ -12,6 +12,7 @@ enum HardwareDeviceType: Codable, Hashable {
     case ram
     case rom
     case mc6850
+    case mc6821
     case unknown(String)
 
     var rawValue: String {
@@ -22,6 +23,8 @@ enum HardwareDeviceType: Codable, Hashable {
             return "ROM"
         case .mc6850:
             return "MC6850"
+        case .mc6821:
+            return "MC6821"
         case .unknown(let value):
             return value
         }
@@ -37,6 +40,8 @@ enum HardwareDeviceType: Codable, Hashable {
             self = .rom
         case "MC6850":
             self = .mc6850
+        case "MC6821":
+            self = .mc6821
         default:
             self = .unknown(value)
         }

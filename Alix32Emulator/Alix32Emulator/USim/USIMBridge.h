@@ -25,6 +25,25 @@ typedef struct {
     uint8_t  cc;
 } MC6809Registers;
 
+@interface USIMPIAState : NSObject
+@property (nonatomic, readonly) uint16_t address;
+@property (nonatomic, readonly) uint8_t portADirection;
+@property (nonatomic, readonly) uint8_t portAInput;
+@property (nonatomic, readonly) uint8_t portAOutput;
+@property (nonatomic, readonly) uint8_t portBDirection;
+@property (nonatomic, readonly) uint8_t portBInput;
+@property (nonatomic, readonly) uint8_t portBOutput;
+
+- (instancetype)initWithAddress:(uint16_t)address
+                 portADirection:(uint8_t)portADirection
+                     portAInput:(uint8_t)portAInput
+                    portAOutput:(uint8_t)portAOutput
+                 portBDirection:(uint8_t)portBDirection
+                     portBInput:(uint8_t)portBInput
+                    portBOutput:(uint8_t)portBOutput NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 typedef NS_ENUM(NSInteger, USIMTimerInterruptType) {
     USIMTimerInterruptTypeNMI,
     USIMTimerInterruptTypeIRQ,
@@ -42,6 +61,11 @@ typedef NS_ENUM(NSInteger, USIMTimerInterruptType) {
 - (void)loadROM:(NSData *)romData atAddress:(uint16_t)address;
 - (BOOL)configureHardware:(NSArray<NSDictionary<NSString *, id> *> *)devices
                     error:(NSError * _Nullable * _Nullable)error;
+- (NSArray<USIMPIAState *> *)getMC6821States;
+- (BOOL)setMC6821InputsAtAddress:(uint16_t)address
+                           portA:(uint8_t)portA
+                           portB:(uint8_t)portB
+    NS_SWIFT_NAME(setMC6821Inputs(atAddress:portA:portB:));
 - (void)reset;
 - (void)stepInstructions:(NSInteger)count;
 - (void)setTimerEnabled:(BOOL)enabled;

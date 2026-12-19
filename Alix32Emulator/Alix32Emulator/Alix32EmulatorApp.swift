@@ -27,5 +27,10 @@ struct Alix32EmulatorApp: App {
             MemoryView(controller: controller)
         }
         .windowResizability(.contentSize)
+
+        Window("MC6821 PIA", id: "mc6821") {
+            MC6821View(controller: controller)
+        }
+        .windowResizability(.contentSize)
     }
 }

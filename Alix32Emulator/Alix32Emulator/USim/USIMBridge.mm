@@ -8,8 +8,10 @@
 
 #import "USIMBridge.h"
 #include "mc6809.h"
+#include "../Components/mc6821.h"
 #include <memory>
 #include <vector>
+#include <utility>
 #include <algorithm>
 #include <cstring>
 
@@ -174,12 +176,37 @@ public:
     }
 };
 
+@implementation USIMPIAState
+
+- (instancetype)initWithAddress:(uint16_t)address
+                 portADirection:(uint8_t)portADirection
+                     portAInput:(uint8_t)portAInput
+                    portAOutput:(uint8_t)portAOutput
+                 portBDirection:(uint8_t)portBDirection
+                     portBInput:(uint8_t)portBInput
+                    portBOutput:(uint8_t)portBOutput {
+    self = [super init];
+    if (self) {
+        _address = address;
+        _portADirection = portADirection;
+        _portAInput = portAInput;
+        _portAOutput = portAOutput;
+        _portBDirection = portBDirection;
+        _portBInput = portBInput;
+        _portBOutput = portBOutput;
+    }
+    return self;
+}
+
+@end
+
 @implementation USIMBridge {
     std::unique_ptr<Alix6809> _cpu;
     std::shared_ptr<AlixPeriodicTimer> _timer;
     std::shared_ptr<RAM> _ram;
     std::shared_ptr<AlixROM> _rom;
     std::shared_ptr<AlixSerialDevice> _serial;
+    std::vector<std::pair<Word, std::shared_ptr<mc6821>>> _pias;
     Word _romBase;
 }
 
@@ -204,6 +231,7 @@ public:
     std::shared_ptr<RAM> ram;
     std::shared_ptr<AlixROM> rom;
     std::shared_ptr<AlixSerialDevice> serial;
+    std::vector<std::pair<Word, std::shared_ptr<mc6821>>> pias;
     Word romBase = 0;
     struct Mapping {
         MappedDevice::shared_ptr device;
@@ -259,6 +287,15 @@ public:
             }
             serial = std::make_shared<AlixSerialDevice>(static_cast<Word>(address));
             mappings.push_back({serial, static_cast<Word>(address), static_cast<Word>(~0x0001)});
+        } else if ([type isEqualToString:@"MC6821"]) {
+            if (device[@"size"] != nil || (address & 3) != 0 || address + 4 > 0x10000) {
+                if (error) *error = configurationError(@"La configuration du MC6821 est invalide.");
+                return NO;
+            }
+            Word base = static_cast<Word>(address);
+            auto pia = std::make_shared<mc6821>();
+            pias.push_back({base, pia});
+            mappings.push_back({pia, base, static_cast<Word>(~0x0003)});
         } else {
             continue;
         }
@@ -278,6 +315,7 @@ public:
     _rom = std::move(rom);
     _romBase = romBase;
     _serial = std::move(serial);
+    _pias = std::move(pias);
     if (_serial) {
         _serial->delegate = self.delegate;
     }
@@ -291,6 +329,35 @@ public:
     }
 }
 
+- (NSArray<USIMPIAState *> *)getMC6821States {
+    NSMutableArray<USIMPIAState *> *states = [NSMutableArray arrayWithCapacity:_pias.size()];
+    for (const auto& entry : _pias) {
+        const auto& pia = entry.second;
+        [states addObject:[[USIMPIAState alloc]
+            initWithAddress:entry.first
+            portADirection:pia->port_a_direction()
+            portAInput:pia->port_a_input()
+            portAOutput:pia->port_a_output()
+            portBDirection:pia->port_b_direction()
+            portBInput:pia->port_b_input()
+            portBOutput:pia->port_b_output()]];
+    }
+    return states;
+}
+
+- (BOOL)setMC6821InputsAtAddress:(uint16_t)address
+                           portA:(uint8_t)portA
+                           portB:(uint8_t)portB {
+    for (const auto& entry : _pias) {
+        if (entry.first == address) {
+            entry.second->set_port_a_input(portA);
+            entry.second->set_port_b_input(portB);
+            return YES;
+        }
+    }
+    return NO;
+}
+
 - (void)loadROM:(NSData *)romData atAddress:(uint16_t)address {
     const uint8_t *bytes = (const uint8_t *)romData.bytes;
     if (_rom && address == _romBase) {
@@ -302,6 +369,9 @@ public:
 
 - (void)reset {
     _cpu->reset();
+    for (const auto& entry : _pias) {
+        entry.second->reset();
+    }
     uint8_t hi = _cpu->read(0xFFFE);
     uint8_t lo = _cpu->read(0xFFFF);
     NSLog(@"Vecteur RESET ($FFFE-$FFFF) = $%02X%02X", hi, lo);

@@ -41,6 +41,7 @@ class EmulatorController: NSObject, USIMSerialDelegate {
 
     // Register state exposed to all SwiftUI windows
     var registers = MC6809Registers()
+    var mc6821States: [MC6821State] = []
     
     override init() {
         super.init()
@@ -90,7 +91,58 @@ class EmulatorController: NSObject, USIMSerialDelegate {
         registers = usim.getRegisters()
         let data = usim.readBytes(atAddress: registers.pc, length: 5)
         currentInstruction = Disassembler6809.disassemble(at: registers.pc, bytes: [UInt8](data))
+        refreshMC6821States()
      }
+
+    private func refreshMC6821States() {
+        mc6821States = usim.getMC6821States().map { state in
+            MC6821State(
+                address: state.address,
+                portADirection: state.portADirection,
+                portAInput: state.portAInput,
+                portAOutput: state.portAOutput,
+                portBDirection: state.portBDirection,
+                portBInput: state.portBInput,
+                portBOutput: state.portBOutput
+            )
+        }
+    }
+
+    func setMC6821Pin(address: UInt16, port: MC6821Port, bit: Int, high: Bool) {
+        guard (0..<8).contains(bit) else { return }
+        guard let index = mc6821States.firstIndex(where: { $0.address == address }) else {
+            return
+        }
+
+        var state = mc6821States[index]
+        let mask = UInt8(1 << bit)
+        switch port {
+        case .a:
+            guard state.portADirection & mask == 0 else { return }
+            if high {
+                state.portAInput |= mask
+            } else {
+                state.portAInput &= ~mask
+            }
+        case .b:
+            guard state.portBDirection & mask == 0 else { return }
+            if high {
+                state.portBInput |= mask
+            } else {
+                state.portBInput &= ~mask
+            }
+        }
+
+        guard usim.setMC6821Inputs(
+            atAddress: address,
+            portA: state.portAInput,
+            portB: state.portBInput
+        ) else {
+            hardwareError = String(format: "Le MC6821 à l’adresse $%04X n’est plus configuré.", address)
+            return
+        }
+        refreshMC6821States()
+    }
     
     // Receives bytes transmitted by the 6809 and displays them in SwiftTerm
     func didTransmitByte(_ byte: UInt8) {
