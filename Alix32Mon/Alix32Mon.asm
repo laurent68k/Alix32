@@ -119,6 +119,7 @@ CRCHAR				equ	$0D
 SPACE				equ	$20
 BACKSPACECHAR		equ	$08
 DELETECHAR			equ	$7F
+ESCCHAR				equ	$1B
 RDSTRBUFSTART		equ	2
 RDSTRBUFEND			equ	0
 STRDateSep			equ	'/'
@@ -151,6 +152,7 @@ save_count			rmb	1										;	Scratch variable
 decimalbuffer		rmb	4										;	Scratch variable for BCD operation
 bcdbuf				rmb 5										;	Scratch variable for BCD operation
 promptLine			rmb PRTLINE_SIZE							;	CLI line buffer
+commandHistory		rmb PRTLINE_SIZE							;	Last command entered
 NumberCount         rmb 1                                       ; 	Decimal conversion counter
 DumpLineAddress     rmb 2      									; 	Start address of current line
 DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
@@ -394,6 +396,19 @@ Mainloop:		    ldx     #STRPromptVT100
 					ldx		#promptLine		
 					ldb		#PRTLINE_SIZE
 					lbsr	ReadString
+
+					ldx		#promptLine
+					lda		,x
+					beq		_MainloopSkipHistory
+					ldy		#commandHistory
+_MainloopSaveHistory:
+					lda		,x+
+					sta		,y+
+					beq		_MainloopSkipHistory
+					cmpy	#commandHistory+PRTLINE_SIZE-1
+					blo		_MainloopSaveHistory
+					clr		,y
+_MainloopSkipHistory:
 					
 					ldx		#STRNewLine
 					lbsr	WriteString
@@ -2621,23 +2636,39 @@ _mnTicTacToeFinished:
                     lbsr    VT100_CursorPosition
                     lbra    Mainloop
 
-; Return A = 1..5 for up/down/left/right/quit, $0D for Enter, or 0 otherwise.
+; Return A = 1..5 for arrows/quit, $0D for Enter, or 0 otherwise.
 VT100_TicTacToeReadKey:
                     lbsr    GetCharUntil
-                    cmpa    #'U'
-                    beq     _TicTacToeKeyUp
-                    cmpa    #'D'
-                    beq     _TicTacToeKeyDown
-                    cmpa    #'L'
-                    beq     _TicTacToeKeyLeft
-                    cmpa    #'R'
-                    beq     _TicTacToeKeyRight
+                    cmpa    #ESCCHAR
+                    beq     _TicTacToeKeyEscape
                     cmpa    #'Q'
                     beq     _TicTacToeKeyQuit
                     cmpa    #$0D
                     beq     _TicTacToeKeyEnter
                     cmpa    #$0A
                     beq     _TicTacToeKeyEnter
+                    clra
+                    rts
+
+_TicTacToeKeyEscape:
+                    lbsr    GetCharUntil
+                    cmpa    #'['
+                    beq     _TicTacToeKeyCSI
+                    cmpa    #'O'
+                    bne     _TicTacToeKeyIgnored
+
+_TicTacToeKeyCSI:
+                    lbsr    GetCharUntil
+                    cmpa    #'A'
+                    beq     _TicTacToeKeyUp
+                    cmpa    #'B'
+                    beq     _TicTacToeKeyDown
+                    cmpa    #'D'
+                    beq     _TicTacToeKeyLeft
+                    cmpa    #'C'
+                    beq     _TicTacToeKeyRight
+
+_TicTacToeKeyIgnored:
                     clra
                     rts
 
@@ -3404,6 +3435,9 @@ rl_getchar:			lbsr	GetCharUntil
 		
 					cmpa	#DELETECHAR
 					beq		rl_deletechar
+
+					cmpa	#ESCCHAR
+					beq		rl_escape
 					
 					; lbsr	VALIDATE_ALL		;	Validate the character
 					; bvs		rl_getchar
@@ -3429,6 +3463,43 @@ rl_deletechar:		cmpx	RDSTRBUFSTART,s		;	Do not delete before the first character
 		
 					lda		#0					;	Replace the last character with a null
 					sta		,-x
+					bra		rl_getchar
+
+rl_escape:
+					lbsr	GetCharUntil
+					cmpa	#'['
+					bne		rl_getchar
+					lbsr	GetCharUntil
+					cmpa	#'A'
+					bne		rl_getchar
+
+rl_erase_recalled:
+					cmpx	RDSTRBUFSTART,s
+					beq		rl_recall
+					lda		#$08
+					lbsr	PutChar
+					lda		#$20
+					lbsr	PutChar
+					lda		#$08
+					lbsr	PutChar
+					lda		#0
+					sta		,-x
+					bra		rl_erase_recalled
+
+rl_recall:
+					ldx		RDSTRBUFSTART,s
+					ldy		#commandHistory
+rl_recall_char:
+					lda		,y+
+					beq		rl_recall_done
+					cmpx	RDSTRBUFEND,s
+					bge		rl_getchar
+					lbsr	PutChar
+					sta		,x+
+					bra		rl_recall_char
+rl_recall_done:
+					lda		#0
+					sta		,x
 					bra		rl_getchar
 					
 rl_linedone:		lda		#0					;	Null-terminate the string
@@ -4317,7 +4388,7 @@ STRDumpContinuePrompt:
 STRVT100TicTitle:
                     fcc     "ALIX-32 MONITOR - TIC-TAC-TOE\0"
 STRVT100TicInstructions:
-                    fcc     "U/L/R/D: MOVE  ENTER: PLACE X  Q: QUIT\0"
+                    fcc     "ARROWS: MOVE  ENTER: PLACE X  Q: QUIT\0"
 STRVT100TicBoardRow:
                     fcc     "     |     |     \0"
 STRVT100TicBoardSeparator:

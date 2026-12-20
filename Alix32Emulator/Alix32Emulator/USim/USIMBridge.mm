@@ -9,6 +9,7 @@
 #import "USIMBridge.h"
 #include "mc6809.h"
 #include "../Components/mc6821.h"
+#include <deque>
 #include <memory>
 #include <vector>
 #include <utility>
@@ -123,16 +124,27 @@ public:
     __weak id<USIMSerialDelegate> delegate;
     Word address;
     uint8_t rxData = 0;
-    bool rxReady = false;
+    std::deque<uint8_t> rxQueue;
 
     explicit AlixSerialDevice(Word baseAddress) : GenericMemory(2), address(baseAddress) {}
+
+    void receive(uint8_t byte) {
+        rxQueue.push_back(byte);
+    }
+
+    void resetReceiver() {
+        rxQueue.clear();
+    }
 
     Byte read(Word offset) override {
         if (offset == 0) {
             // Bit 1 (0x02) = TDRE prêt à émettre | Bit 0 (0x01) = RDRF caractère reçu
-            return 0x02 | (rxReady ? 0x01 : 0x00);
+            return 0x02 | (rxQueue.empty() ? 0x00 : 0x01);
         } else {
-            rxReady = false;
+            if (!rxQueue.empty()) {
+                rxData = rxQueue.front();
+                rxQueue.pop_front();
+            }
             return rxData;
         }
     }
@@ -140,7 +152,7 @@ public:
     void write(Word offset, Byte val) override {
         if (offset == 0) {
             if ((val & 0x03) == 0x03) {
-                rxReady = false;
+                resetReceiver();
             }
         } else if (offset == 1 && delegate) {
             [delegate didTransmitByte:val];
@@ -369,6 +381,9 @@ public:
 
 - (void)reset {
     _cpu->reset();
+    if (_serial) {
+        _serial->resetReceiver();
+    }
     for (const auto& entry : _pias) {
         entry.second->reset();
     }
@@ -404,8 +419,7 @@ public:
 
 - (void)receiveSerialByte:(uint8_t)byte {
     if (_serial) {
-        _serial->rxData = byte;
-        _serial->rxReady = true;
+        _serial->receive(byte);
     }
 }
 
