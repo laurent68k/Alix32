@@ -3,7 +3,7 @@
 ;
 ;	Version:	2.0
 ;	Created:	2012 September 04	
-;	Updated:	2026 December 5
+;	Updated:	2026 December 520
 ;	Author:		Laurent Favard
 ;	Contact:	laurent68k.ios@gmail.com
 ;
@@ -16,7 +16,7 @@
 ;
 ;	Change log:
 ;	----------------------------------------------------------------------------------------------------
-;	2026/12/05  -   Removed Tiny BASIC
+;	2026/12/20  -   Removed Tiny BASIC
 ;					VT100 Terminal interface added
 ;                   DUMP, DISASM commands added
 ;	----------------------------------------------------------------------------------------------------
@@ -151,7 +151,7 @@ save_count			rmb	1										;	Scratch variable
 decimalbuffer		rmb	4										;	Scratch variable for BCD operation
 bcdbuf				rmb 5										;	Scratch variable for BCD operation
 promptLine			rmb PRTLINE_SIZE							;	CLI line buffer
-VT100Mode           rmb 1                                  		; 	VT-100 terminal interface. 0 = disabled, 1 = enabled
+NumberCount         rmb 1                                       ; 	Decimal conversion counter
 DumpLineAddress     rmb 2      									; 	Start address of current line
 DumpLineCount       rmb 1      									; 	Number of valid bytes in current line
 DumpRemaining       rmb 2      									; 	Number of bytes left to display
@@ -200,8 +200,6 @@ OSStart:			;	Initialize temporary stack pointers
 					andcc	#$f0
 					orcc	#$50                        ;	Disable all interrupts IRQ and FIRQ (E F H I N Z V C)
 				
-					clr     VT100Mode					;	VT-100 interface disabled by default
-
 					;	Set the interrupts vectors in RAM
 					ldx		#Vector_swi3
 					stx		Swi3Vector
@@ -390,16 +388,7 @@ _mnAppLoopEnd:		ldx		#STRCountApp
 ;   Monitor Main loop to handle interaction with user
 ;	Command Line Interpreter
 
-Mainloop:		    tst     VT100Mode
-                	beq     _MainloopClassic
-
-                	ldx     #STRPromptVT100
-                	bra     _MainloopPrompt
-
-_MainloopClassic:
-                	ldx     #STRPromptCLI
-
-_MainloopPrompt:
+Mainloop:		    ldx     #STRPromptVT100
                 	lbsr    WriteString
 					
 					ldx		#promptLine		
@@ -441,80 +430,7 @@ FoundCmd:			puls	y								;	Restore the table address in Y
 ;	----------------------------------------------------------------------------------------------------
 ;	HELP Command
 mnHelp:
-                    tst     VT100Mode
-                    beq     _mnHelpClassic
-
                     lbsr    VT100_DisplayHelp
-                    lbra    Mainloop
-
-_mnHelpClassic:
-                    ldx     #STRHelp
-                    lbsr    WriteString
-                    lbra    Mainloop
-;   ----------------------------------------------------------------------------------------------------
-;   VT100 Command
-;   Syntax: VT100 ON
-;           VT100 OFF
-
-mnVT100:            lbsr    SkipSpace
-                    pshs    x
-
-                    ldy     #STRVT100On
-                    lbsr    CompareString
-                    beq     _mnVT100On
-
-                    puls    x
-                    ldy     #STRVT100Off
-                    lbsr    CompareString
-                    beq     _mnVT100Off
-
-                    ldx     #STRWhat
-                    lbsr    WriteString
-                    lbra    Mainloop
-
-_mnVT100On:         leas    2,s                     ; discard saved X
-
-                    lda     #1
-                    sta     VT100Mode
-
-                    lbsr    VT100_ClearScreen
-
-                    ; Welcome screen - 80 columns x 24 rows
-                    
-                    ; Main title - centered on a full-width reverse video line
-                    lbsr    VT100_ReverseOn
-                    lda     #0
-                    ldb     #0
-                    lbsr    VT100_CursorPosition
-                    ldx     #STRVT100BlankLine
-                    lbsr    WriteString
-                    lda     #0
-                    ldb     #32
-                    lbsr    VT100_CursorPosition
-                    ldx     #STRVT100Title
-                    lbsr    WriteString
-                    lbsr    VT100_ReverseOff
-
-                    ; Terminal type - centered
-                    lda     #1             ; Row 1
-					ldb     #32
-					ldx     #STRVT100Subtitle
-					lbsr    VT100_WriteAt
-
-                    ; Help information
-                    lda     #3              ; Row 3
-                    ldb     #0
-                    ldx     #STRVT100HelpInfo
-                    lbsr    VT100_WriteAt
-
-                    ; Position cursor for command prompt
-                    lda     #4              ; Last row
-                    ldb     #0
-                    lbsr    VT100_CursorPosition
-
-                    lbra    Mainloop
-
-_mnVT100Off:        clr     VT100Mode
                     lbra    Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	VER Command
@@ -682,7 +598,7 @@ _mnListFailed:		ldx		#STRListFailed
 ;	----------------------------------------------------------------------------------------------------
 ;	RUN Command
 mnRun:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					lbsr	ReadNumberFromString		;	Read the numeric address at X into D
 					tfr		d,y							;	Store D in Y
 
                     jsr     0,y                    		;	Call the program at this address
@@ -691,7 +607,7 @@ mnRun:				lbsr	SkipSpace					;	Skip spaces in the command line
 ;	----------------------------------------------------------------------------------------------------
 ;	LOAD Command
 mnLoad:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					lbsr	ReadNumberFromString		;	Read the numeric address at X into D
 					tfr		d,y							;	Store the program's load address in Y
 
 					ldx		#STRLoading
@@ -712,7 +628,7 @@ mnLoad:				lbsr	SkipSpace					;	Skip spaces in the command line
 ;	----------------------------------------------------------------------------------------------------
 ;	PEEK Command
 mnRead:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					lbsr	ReadNumberFromString		;	Read the numeric address at X into D
 					tfr		d,x							;	Store D in X
 					
 					lda		#'$'						;	hex value prefix
@@ -776,7 +692,7 @@ mnRead:				lbsr	SkipSpace					;	Skip spaces in the command line
 ;	----------------------------------------------------------------------------------------------------
 ;	POKE Command
 mnWrite:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal byte value at X into D
+					lbsr	ReadNumberFromString		;	Read the numeric byte value at X into D
 					;stb		save1_reg8bits					;	Only the least significant byte in B is used
 					pshs	b
 					
@@ -789,7 +705,7 @@ mnWrite:			lbsr	SkipSpace					;	Skip spaces in the command line
                 	lbra	Mainloop
 					
 _mnWrite2:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address at X into D
+					lbsr	ReadNumberFromString		;	Read the numeric address at X into D
 					
 					tfr		d,x							;	Store the address in X
 					puls	b
@@ -801,7 +717,7 @@ _mnWrite2:			lbsr	SkipSpace					;	Skip spaces in the command line
 ;	DUMP Command
 ;	----------------------------------------------------------------------------------------------------
 mnDump:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the byte count into D
+					lbsr	ReadNumberFromString		;	Read the byte count into D
 					std		DumpRemaining
 					
 					lda		,x+							;	Check the separator
@@ -813,74 +729,10 @@ mnDump:				lbsr	SkipSpace					;	Skip spaces in the command line
                 	lbra	Mainloop
 					
 _mnDump2:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal start address into D
+					lbsr	ReadNumberFromString		;	Read the numeric start address into D
 					
 					tfr		d,y							;	Store the start address in Y
 					
-					; Select the display format for the current terminal mode
-                    tst     VT100Mode
-                    bne     _mnDumpVT100
-
-                    ; Original DUMP implementation for classic terminal mode
-
-_mnDump3:			ldd		DumpRemaining
-					cmpd	#$0000
-					beq		_mnDumpDone
-					
-					subd	#1								;	Decrement the remaining count
-					std		DumpRemaining
-						
-					lda		#'$'						;	Hexadecimal prefix
-					lbsr	PutChar						;	Display the prefix
-					
-					tfr		y,d
-					lbsr	WriteHexByte				;	Display the high byte (A)
-					
-					tfr		b,a
-					lbsr	WriteHexByte				;	Display the low byte (B)
-
-					lda		#':'						;	Address/value separator
-					lbsr	PutChar						;	Display the separator
-					
-					lda		#'$'						;	Hexadecimal prefix
-					lbsr	PutChar						;	Display the prefix
-					lda		,y							;	Load the byte at the address in Y
-					lbsr	WriteHexByte				;	Display the byte in A
-					
-                                            
-					lda		#' '						;	Separator
-					lbsr	PutChar						;	Display the separator
-                        
-					lda		#'b'						;	Binary prefix
-					lbsr	PutChar						;	Display the prefix
-					lda		,y							;	Load the byte at the address in Y
-					lbsr	WriteBinByte				;	Display the byte in A
-							
-							
-					lda		#' '						;	Separator
-					lbsr	PutChar						;	Display the separator
-					lda		,y							;	Load the byte at the address in Y
-										
-					cmpa    #$20                    	;	Is the character below SPACE?
-                    ble     _mnDump4		          	;	Yes
-					
-					cmpa	#$7F						;	Is the character at or above DEL?
-					bge		_mnDump4					;	Yes
-					
-                    lbsr	PutChar						;	Display the character
-					bra		_mnDump5
-					
-_mnDump4:			lda		#'.'
-					lbsr	PutChar						;	Display a dot for non-printable characters
-					
-_mnDump5:			ldx		#STRNewLine
-                	lbsr	WriteString					
-					
-					leay	1,y							;	Advance to the next byte
-					bra		_mnDump3
-					
-_mnDumpDone:		lbra	Mainloop					
-
 ; 
 ; DUMP command - terminal-mode tabular display
 ;
@@ -914,7 +766,7 @@ _mnDumpVT100:
                     lda     #0
                     ldb     #0
                     lbsr    VT100_CursorPosition
-                    ldx     #STRVT100BlankLine
+                    ldx     #STRBlankLine
                     lbsr    WriteString
                     lda     #0
                     ldb     #29
@@ -1141,7 +993,7 @@ _mnDumpVT100Done:
 ;	DISASM Command
 ;	----------------------------------------------------------------------------------------------------
 mnDisasm:           lbsr    SkipSpace
-                    lbsr    ReadHexFromString
+                    lbsr    ReadNumberFromString
                     std     DisasmRemaining
 
                     lda     ,x+
@@ -1153,12 +1005,8 @@ mnDisasm:           lbsr    SkipSpace
                     lbra    Mainloop
 
 _mnDisasmAddress:   lbsr    SkipSpace
-                    lbsr    ReadHexFromString
+                    lbsr    ReadNumberFromString
                     std     DisasmAddress
-
-                    tst     VT100Mode
-                    beq     _mnDisasmLoop
-
                     clr     DisasmLineCount
                     lbsr    DisasmVT100Header
 
@@ -1205,8 +1053,6 @@ _mnDisasmDecode:    lbsr    DisasmDecode
                     adca    #0
                     std     DisasmAddress
 
-                    tst     VT100Mode
-                    beq     _mnDisasmLoop
                     inc     DisasmLineCount
                     lda     DisasmLineCount
                     cmpa    #20
@@ -1235,15 +1081,13 @@ _mnDisasmQuit:      lda     #23
                     lbsr    VT100_EraseToEndOfLine
                     bra     _mnDisasmDone
 
-_mnDisasmDone:      tst     VT100Mode
-                    beq     _mnDisasmExit
-                    lbsr    VT100_SendCSI
+_mnDisasmDone:      lbsr    VT100_SendCSI
                     lda     #'r'
                     lbsr    PutChar
                     lda     #23
                     ldb     #0
                     lbsr    VT100_CursorPosition
-_mnDisasmExit:      lbra    Mainloop
+                    lbra    Mainloop
 
 DisasmVT100Header:  lbsr    VT100_ClearScreen
                     lbsr    VT100_SendCSI
@@ -1261,7 +1105,7 @@ DisasmVT100Header:  lbsr    VT100_ClearScreen
                     lda     #0
                     ldb     #0
                     lbsr    VT100_CursorPosition
-                    ldx     #STRVT100BlankLine
+                    ldx     #STRBlankLine
                     lbsr    WriteString
                     lda     #0
                     ldb     #29
@@ -2300,7 +2144,7 @@ DisasmPrintRegister:
 ;	COPY Command
 ;	----------------------------------------------------------------------------------------------------
 mnCopy:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the byte count into D
+					lbsr	ReadNumberFromString		;	Read the byte count into D
 					stb		save_count					;	Save the count from B
 					
 					lda		,x+							;	Check the separator
@@ -2312,7 +2156,7 @@ mnCopy:				lbsr	SkipSpace					;	Skip spaces in the command line
                 	lbra	Mainloop
 					
 _mnCopy2:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal source address into D
+					lbsr	ReadNumberFromString		;	Read the numeric source address into D
 					
 					tfr		d,y							;	Store the source address in Y
 					
@@ -2325,7 +2169,7 @@ _mnCopy2:			lbsr	SkipSpace					;	Skip spaces in the command line
                 	lbra	Mainloop
 					
 _mnCopy3:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal destination address into D
+					lbsr	ReadNumberFromString		;	Read the numeric destination address into D
 					
 					tfr		d,x							;	Store the destination address in X
 					
@@ -2347,7 +2191,7 @@ _mnCopyDone:		lbra	Mainloop
 ;	----------------------------------------------------------------------------------------------------
 ;	ORI Command
 mnOri:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the mask at X into D
+					lbsr	ReadNumberFromString		;	Read the mask at X into D
 					;stb		save1_reg8bits					;	Only the least significant byte in B is used
 					pshs	b
 					
@@ -2360,7 +2204,7 @@ mnOri:				lbsr	SkipSpace					;	Skip spaces in the command line
                 	lbra	Mainloop
 
 _mnOri2:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address into D
+					lbsr	ReadNumberFromString		;	Read the numeric address into D
 					
 					tfr		d,x							;	Store the address in X
 					puls	b
@@ -2372,7 +2216,7 @@ _mnOri2:			lbsr	SkipSpace					;	Skip spaces in the command line
 ;	----------------------------------------------------------------------------------------------------
 ;	ANDI Command
 mnAndi:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the mask at X into D
+					lbsr	ReadNumberFromString		;	Read the mask at X into D
 					;stb		save1_reg8bits					;	Only the least significant byte in B is used
 					pshs	b
 					
@@ -2384,7 +2228,7 @@ mnAndi:				lbsr	SkipSpace					;	Skip spaces in the command line
 					lbsr	WriteString					
                 	lbra	Mainloop
 
-_mnAndi2:			lbsr	ReadHexFromString			;	Read the hexadecimal address into D
+_mnAndi2:			lbsr	ReadNumberFromString		;	Read the numeric address into D
 					
 					tfr		d,x							;	Store the address in X
 					puls	b
@@ -2408,7 +2252,7 @@ mnSw3:              swi3
 ;	----------------------------------------------------------------------------------------------------
 ;	BSET Command
 mnBset:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the bit number to set into D
+					lbsr	ReadNumberFromString		;	Read the bit number to set into D
 					
 					cmpd	#8
 					bpl     _mnBset1
@@ -2427,7 +2271,7 @@ _mnBset1:			ldx		#STRHow						;	Invalid bit number
                 	lbra	Mainloop			
 
 _mnBset2:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address into D
+					lbsr	ReadNumberFromString		;	Read the numeric address into D
 					tfr		d,x							;	Store the address in X
 					
 					lda		save1_reg8bits					;	A = bit number
@@ -2446,7 +2290,7 @@ _mnBset4:          	orb		,x							;	B = B OR (X)
 ;	----------------------------------------------------------------------------------------------------
 ;	BCLR Command
 mnBclr:				lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the bit number to clear into D
+					lbsr	ReadNumberFromString		;	Read the bit number to clear into D
 					
 					cmpd	#8
 					bpl		_mnBclr1
@@ -2466,7 +2310,7 @@ _mnBclr1:			ldx		#STRHow						;	Invalid bit number
                 	lbra	Mainloop	
 					
 _mnBclr2:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal address into D
+					lbsr	ReadNumberFromString		;	Read the numeric address into D
 					tfr		d,x							;	Store the address in X
 					
 					lda		save1_reg8bits					;	A = bit number
@@ -2579,31 +2423,29 @@ mnPiard3:			ldx		#STRWhat
 ;	----------------------------------------------------------------------------------------------------
 ;	PIA WR Command
 mnPiawr:			lbsr	SkipSpace					;	Skip spaces in the command line
-					lbsr	ReadHexFromString			;	Read the hexadecimal byte value at X into D
-					;stb	save1_reg8bits					;	Only the least significant byte in B is used
-					
-					lda		,x+							;	Check the separator
-					cmpa	#','
-					beq		_mnPiawr2
-					
-					ldx		#STRSyntErr					;	Invalid syntax
-					lbsr	WriteString					
-                	lbra	Mainloop
-					
-_mnPiawr2:			lbsr	SkipSpace					;	Skip spaces in the command line
 					lda		,x+							;	Get the PIA port (A or B) to write to
 					cmpa	#'A'
-					beq		_mnPiawr3
+					beq		_mnPiawrPortA
 				
 					cmpa	#'B'
 					bne		_mnPiawr5
 					
 					ldy		#PiaORB
-					bra		_mnPiawr4
+					bra		_mnPiawrSeparator
 					
-_mnPiawr3:			ldy		#PiaORA
+_mnPiawrPortA:		ldy		#PiaORA
 
-_mnPiawr4:			stb		0,y							;	B already contains the value to write
+_mnPiawrSeparator:	lda		,x+							;	Check the separator
+					cmpa	#','
+					bne		_mnPiawrSyntax
+
+					lbsr	SkipSpace
+					lbsr	ReadNumberFromString		;	Read the numeric byte value at X into D
+					stb		0,y							;	Store the value in the selected PIA port
+                    lbra	Mainloop
+
+_mnPiawrSyntax:		ldx		#STRSyntErr
+					lbsr	WriteString
                     lbra	Mainloop
 					
 _mnPiawr5:			ldx		#STRWhat
@@ -2613,105 +2455,42 @@ _mnPiawr5:			ldx		#STRWhat
 ;	MEMTEST Command
 
 mnMemTest:
-                    tst     VT100Mode
-                    beq     _mnMemTestClassic
-
                     lbsr    MemTestDisplay
-                    bra     _mnMemTestRun
-
-_mnMemTestClassic:
-                    ldx     #STRMemTest
-                    lbsr    WriteString
-
-_mnMemTestRun:
                     lbsr    MemTest
                     lbsr    MemTestDisplayMemoryEnd
 
-                    ; In VT100 mode, move the prompt to the last row
-                    tst     VT100Mode
-                    beq     _mnMemTestReturn
-
-                    lda     #23             ; Last row (24 rows total)
-                    ldb     #0
-                    lbsr    VT100_CursorPosition
-
-_mnMemTestReturn:
                     lbra    Mainloop
 
 MemTestDisplayMemoryEnd:
-                    tst     VT100Mode
-                    beq     _MemTestDisplayMemoryEndWrite
-
-                    lda     #13
-                    ldb     #30
-                    lbsr    VT100_CursorPosition
-
-_MemTestDisplayMemoryEndWrite:
                     ldx     #STRMemCalculated
                     lbsr    WriteString
                     ldd     RamTop
                     lbsr    WriteHexByte
                     tfr     b,a
                     lbsr    WriteHexByte
-
-                    tst     VT100Mode
-                    bne     _MemTestDisplayMemoryEndDone
                     ldx     #STRNewLine
                     lbsr    WriteString
 
-_MemTestDisplayMemoryEndDone:
                     rts
 
 ; Display memory test screen
 
 MemTestDisplay:
+                    ldx     #STRMemTestTitle
+                    lbsr    WriteString
+                    ldx     #STRNewLine
+                    lbsr    WriteString
 
-                    lbsr    VT100_ClearScreen
+                    ldx     #STRNewLine
+                    lbsr    WriteString
 
-                    ; Title - row 0, full-width reverse video
                     lbsr    VT100_ReverseOn
-
-                    lda     #0
-                    ldb     #0
-                    lbsr    VT100_CursorPosition
-
-                    ldx     #STRVT100BlankLine
-                    lbsr    WriteString
-
-                    ; Center the title on row 0
-                    lda     #0
-                    ldb     #25
-                    lbsr    VT100_CursorPosition
-
-                    ldx     #STRVT100MemTestTitle
-                    lbsr    WriteString
-
-                    lbsr    VT100_ReverseOff
-
-                    ; Description
-                    lda     #5
-                    ldb     #27
-                    ldx     #STRVT100MemTestLabel
-                    lbsr    VT100_WriteAt
-
-                    ; Progress bar
-                    lda     #8
-                    ldb     #20
-                    ldx     #STRVT100MemTestBar
-                    lbsr    VT100_WriteAt
 
                     rts
 
 ;	----------------------------------------------------------------------------------------------------
 ; TICTACTOE Command : Play tic-tac-toe against the monitor in VT100 mode
 mnTicTacToe:
-                    tst     VT100Mode
-                    bne     _mnTicTacToeStart
-                    ldx     #STRTicRequiresVT100
-                    lbsr    WriteString
-                    lbra    Mainloop
-
-_mnTicTacToeStart:
                     ldx     #TicBoard
                     ldb     #9
 _mnTicTacToeClearBoard:
@@ -2887,7 +2666,7 @@ VT100_TicTacToeDisplay:
                     lda     #0
                     ldb     #0
                     lbsr    VT100_CursorPosition
-                    ldx     #STRVT100BlankLine
+                    ldx     #STRBlankLine
                     lbsr    WriteString
                     lda     #0
                     ldb     #25
@@ -3210,13 +2989,9 @@ _TicTryTacticalMoveFound:
                     rts
 ;	----------------------------------------------------------------------------------------------------
 ;	CLEAR Command
-mnClear:			tst     VT100Mode
-                    beq     _mnClearEnd
-
+mnClear:
                     lbsr    VT100_ClearScreen
                     lbsr    VT100_CursorHome
-
-_mnClearEnd:        lbra    Mainloop								
 
 ;	----------------------------------------------------------------------------------------------------
 ; 	Display VT-100 HELP screen
@@ -3231,12 +3006,12 @@ VT100_DisplayHelp:
                     lda     #0
                     ldb     #0
                     lbsr    VT100_CursorPosition
-                    ldx     #STRVT100BlankLine
+                    ldx     #STRBlankLine
                     lbsr    WriteString
                     lda     #0
                     ldb     #29
                     lbsr    VT100_CursorPosition
-                    ldx     #STRVT100HelpHeader
+                    ldx     #STRHelpHeader
                     lbsr    WriteString
                     lbsr    VT100_ReverseOff
 
@@ -3251,6 +3026,27 @@ VT100_DisplayHelp:
                     ldx     #STRHelpSystemCmd
                     lbsr    VT100_WriteAt
 
+                    ; PROGRAMS - left column
+                    lda     #6
+                    ldb     #2
+                    ldx     #STRHelpPrograms
+                    lbsr    VT100_WriteReverseAt
+
+                    lda     #7
+                    ldb     #2
+                    ldx     #STRHelpList
+                    lbsr    VT100_WriteAt
+
+                    lda     #8
+                    ldb     #2
+                    ldx     #STRHelpRun
+                    lbsr    VT100_WriteAt
+
+                    lda     #9
+                    ldb     #2
+                    ldx     #STRHelpLoad
+                    lbsr    VT100_WriteAt
+
                     ; MEMORY - right column
                     lda     #2
                     ldb     #42
@@ -3259,61 +3055,94 @@ VT100_DisplayHelp:
 
                     lda     #3
                     ldb     #42
-                    ldx     #STRHelpMemoryCmd1
+                    ldx     #STRHelpPeek
                     lbsr    VT100_WriteAt
 
                     lda     #4
                     ldb     #42
-                    ldx     #STRHelpMemoryCmd2
+                    ldx     #STRHelpPoke
                     lbsr    VT100_WriteAt
 
-                    ; PROGRAMS - left column
-                    lda     #7
-                    ldb     #2
-                    ldx     #STRHelpPrograms
-                    lbsr    VT100_WriteReverseAt
-
-                    lda     #8
-                    ldb     #2
-                    ldx     #STRHelpProgramsCmd
+                    lda     #5
+                    ldb     #42
+                    ldx     #STRHelpDump
                     lbsr    VT100_WriteAt
 
-                    ; HARDWARE - right column
+                    lda     #6
+                    ldb     #42
+                    ldx     #STRHelpDisasm
+                    lbsr    VT100_WriteAt
+
                     lda     #7
                     ldb     #42
-                    ldx     #STRHelpHardware
-                    lbsr    VT100_WriteReverseAt
+                    ldx     #STRHelpCopy
+                    lbsr    VT100_WriteAt
 
                     lda     #8
                     ldb     #42
-                    ldx     #STRHelpHardwareCmd1
+                    ldx     #STRHelpOri
                     lbsr    VT100_WriteAt
 
                     lda     #9
                     ldb     #42
-                    ldx     #STRHelpHardwareCmd2
+                    ldx     #STRHelpAndi
                     lbsr    VT100_WriteAt
 
-                    ; TERMINAL - left column
-                    lda     #12
-                    ldb     #2
-                    ldx     #STRHelpTerminal
-                    lbsr    VT100_WriteReverseAt
+                    lda     #10
+                    ldb     #42
+                    ldx     #STRHelpBset
+                    lbsr    VT100_WriteAt
 
+                    lda     #11
+                    ldb     #42
+                    ldx     #STRHelpBclr
+                    lbsr    VT100_WriteAt
+
+                    ; GAMES - left column
                     lda     #13
                     ldb     #2
-                    ldx     #STRHelpTerminalCmd
-                    lbsr    VT100_WriteAt
-
-                    ; GAMES - right column
-                    lda     #12
-                    ldb     #42
                     ldx     #STRHelpGames
                     lbsr    VT100_WriteReverseAt
 
+                    lda     #14
+                    ldb     #2
+                    ldx     #STRHelpGamesCmd
+                    lbsr    VT100_WriteAt
+
+                    ; HARDWARE - right column
                     lda     #13
                     ldb     #42
-                    ldx     #STRHelpGamesCmd
+                    ldx     #STRHelpHardware
+                    lbsr    VT100_WriteReverseAt
+
+                    lda     #14
+                    ldb     #42
+                    ldx     #STRHelpSetPia
+                    lbsr    VT100_WriteAt
+
+                    lda     #15
+                    ldb     #42
+                    ldx     #STRHelpReadPia
+                    lbsr    VT100_WriteAt
+
+                    lda     #16
+                    ldb     #42
+                    ldx     #STRHelpWritePia
+                    lbsr    VT100_WriteAt
+
+                    lda     #17
+                    ldb     #42
+                    ldx     #STRHelpSwitches
+                    lbsr    VT100_WriteAt
+
+                    lda     #18
+                    ldb     #42
+                    ldx     #STRHelpMemTest
+                    lbsr    VT100_WriteAt
+
+                    lda     #21
+                    ldb     #2
+                    ldx     #STRHelpNumbers
                     lbsr    VT100_WriteAt
 
                     ; Command prompt
@@ -3942,6 +3771,163 @@ GetCharFailed:		andcc	#$FB					;	clear bit Z
 					rts
 
 ;	----------------------------------------------------------------------------------------------------
+;	Read a decimal, hexadecimal ($), or binary (%) number from the string in X
+;	Input: X = string pointer
+;	Output: D = value, X points to the first character after the number
+;	Unprefixed numbers are decimal.
+
+ReadNumberFromString:
+                    lda     ,x
+                    cmpa    #'$'
+                    beq     _ReadNumberHex
+                    cmpa    #'%'
+                    beq     _ReadNumberBinary
+                    lda     #10
+                    sta     save2_reg8bits
+                    bra     _ReadNumberStart
+
+_ReadNumberHex:     leax    1,x
+                    lda     #16
+                    sta     save2_reg8bits
+                    bra     _ReadNumberStart
+
+_ReadNumberBinary:  leax    1,x
+                    lda     #2
+                    sta     save2_reg8bits
+
+_ReadNumberStart:   ldd     #0
+                    pshs    d
+
+_ReadNumberDigit:
+                    lda     ,x
+                    cmpa    #'0'
+                    lblo    _ReadNumberDone
+                    cmpa    #'9'
+                    lbls    _ReadNumberDecimalDigit
+
+                    lda     save2_reg8bits
+                    cmpa    #16
+                    beq     _ReadNumberHexLetter
+                    cmpa    #10
+                    beq     _ReadNumberCheckUnprefixedHex
+                    lbra    _ReadNumberDone
+
+_ReadNumberCheckUnprefixedHex:
+                    lda     ,x
+                    cmpa    #'A'
+                    lblo    _ReadNumberDone
+                    cmpa    #'F'
+                    lbls    _ReadNumberSyntaxError
+                    cmpa    #'G'
+                    lblo    _ReadNumberDone
+                    cmpa    #'Z'
+                    lbls    _ReadNumberSyntaxError
+                    cmpa    #'a'
+                    lblo    _ReadNumberDone
+                    cmpa    #'f'
+                    lbls    _ReadNumberSyntaxError
+                    cmpa    #'g'
+                    lblo    _ReadNumberDone
+                    cmpa    #'z'
+                    lbls    _ReadNumberSyntaxError
+                    lbra    _ReadNumberDone
+
+_ReadNumberHexLetter:
+                    lda     ,x
+                    cmpa    #'A'
+                    blo     _ReadNumberLowerHex
+                    cmpa    #'F'
+                    bhi     _ReadNumberLowerHex
+                    suba    #55
+                    bra     _ReadNumberCheckDigit
+
+_ReadNumberLowerHex:
+                    lda     ,x
+                    cmpa    #'a'
+                    lblo    _ReadNumberCheckUnprefixedUpperHex
+                    cmpa    #'f'
+                    lbhi    _ReadNumberCheckUnprefixedLowerHex
+                    suba    #87
+                    bra     _ReadNumberCheckDigit
+
+_ReadNumberCheckUnprefixedUpperHex:
+                    lda     ,x
+                    cmpa    #'G'
+                    lblo    _ReadNumberDone
+                    cmpa    #'Z'
+                    lbls    _ReadNumberSyntaxError
+                    lbra    _ReadNumberDone
+
+_ReadNumberCheckUnprefixedLowerHex:
+                    lda     ,x
+                    cmpa    #'g'
+                    lblo    _ReadNumberDone
+                    cmpa    #'z'
+                    lbls    _ReadNumberSyntaxError
+                    lbra    _ReadNumberDone
+
+_ReadNumberDecimalDigit:
+                    suba    #'0'
+
+_ReadNumberCheckDigit:
+                    cmpa    save2_reg8bits
+                    bhs     _ReadNumberSyntaxError
+                    sta     save3_reg8bits
+                    leax    1,x
+
+                    lda     save2_reg8bits
+                    cmpa    #16
+                    beq     _ReadNumberShiftHex
+                    cmpa    #2
+                    beq     _ReadNumberShiftBinary
+
+                    ; Decimal: multiply the current value by ten.
+                    clra
+                    clrb
+                    lda     #10
+                    sta     NumberCount
+                    clra
+                    clrb
+_ReadNumberTimesTen:
+                    addd    ,s
+                    dec     NumberCount
+                    bne     _ReadNumberTimesTen
+                    addb    save3_reg8bits
+                    adca    #0
+                    std     ,s
+                    lbra    _ReadNumberDigit
+
+_ReadNumberShiftHex:
+                    lsl     1,s
+                    rol     ,s
+                    lsl     1,s
+                    rol     ,s
+                    lsl     1,s
+                    rol     ,s
+                    lsl     1,s
+                    rol     ,s
+                    bra     _ReadNumberStoreDigit
+
+_ReadNumberShiftBinary:
+                    lsl     1,s
+                    rol     ,s
+
+_ReadNumberStoreDigit:
+                    ldb     save3_reg8bits
+                    orb     1,s
+                    stb     1,s
+                    lbra    _ReadNumberDigit
+
+_ReadNumberSyntaxError:
+                    puls    d
+                    ldx     #STRSyntErr
+                    lbsr    WriteString
+                    lbra    Mainloop
+
+_ReadNumberDone:   puls    d
+                    rts
+
+;	----------------------------------------------------------------------------------------------------
 ;;; Read hexadecimal digits from the string in X into a 16-bit integer
 ;;; Stop at the first invalid character
 ;;; Input: string pointer in X
@@ -4047,23 +4033,15 @@ MMloop1:
 
 ; Memory test successful
 MMSuccess:
-                    tst     VT100Mode
-                    beq     _MMSuccessClassic
-
-                    lbsr    MemTestCompleteBar
-
-                    lda     #12
-                    ldb     #30
-                    ldx     #STRVT100MemTestPassed
-                    lbsr    VT100_WriteAt
-
-                    bra     _MMSuccessEnd
-
-_MMSuccessClassic:
+                    lbsr    MemTestCompleteProgress
+                    lbsr    VT100_ReverseOff
+                    ldx     #STRNewLine
+                    lbsr    WriteString
+                    ldx     #STRMemTestPassed
+                    lbsr    WriteString
                     ldx     #STRNewLine
                     lbsr    WriteString
 
-_MMSuccessEnd:
                     puls    a,b,x
                     rts
 
@@ -4071,44 +4049,27 @@ _MMSuccessEnd:
 ; Memory test failed
 
 MMError:
-                    tst     VT100Mode
-                    beq     _MMErrorClassic
-
-                    lda     #12
-                    ldb     #30
-                    ldx     #STRVT100MemTestFailed
-                    lbsr    VT100_WriteAt
-
-                    bra     _MMErrorEnd
-
-_MMErrorClassic:
-                    ldx     #STRFailed
+                    lbsr    VT100_ReverseOff
+                    ldx     #STRNewLine
                     lbsr    WriteString
-
-_MMErrorEnd:
+                    ldx     #STRMemTestFailed
+                    lbsr    WriteString
+                    ldx     #STRNewLine
+                    lbsr    WriteString
                     puls    a,b,x
                     rts
 
-; Complete memory test progress bar
+; Complete the progress output
 ;
-MemTestCompleteBar:
+MemTestCompleteProgress:
                     pshs    d,x,y,u,cc
-
-                    ; Position cursor after last displayed cell
-
-                    lda     MemTestCells
-                    adda    #21
-                    tfr     a,b
-
-                    lda     #8
-                    lbsr    VT100_CursorPosition
 
 _MemTestCompleteLoop:
                     lda     MemTestCells
                     cmpa    #40
                     bhs     _MemTestCompleteEnd
 
-                    lda     #'#'
+                    lda     #' '
                     lbsr    PutChar
 
                     inc     MemTestCells
@@ -4119,26 +4080,11 @@ _MemTestCompleteEnd:
                     rts
 
 ; --------------------------------------------------------------------
-; Update memory test progress bar
+; Update the progress output
 ;
 MemTestProgress:
                     pshs    d,x,y,u,cc
 
-                    tst     VT100Mode
-                    beq     _MemTestProgressClassic
-
-                    ; Mode VT100 : positionnement dans la barre
-                    lda     MemTestCells
-                    adda    #21
-                    tfr     a,b
-                    lda     #8
-                    lbsr    VT100_CursorPosition
-                    bra     _MemTestProgressOutput
-
-_MemTestProgressClassic:
-                    ; Classic mode: display sequentially from the left
-
-_MemTestProgressOutput:
                     ; Number of characters to display
                     lda     MemTestStepIndex
                     bita    #1
@@ -4153,7 +4099,7 @@ _MemTestProgressCount:
                     sta     MemTestCharCount
 
 _MemTestProgressLoop:
-                    lda     #'#'
+                    lda     #' '
                     lbsr    PutChar
                     inc     MemTestCells
                     dec     MemTestCharCount
@@ -4291,49 +4237,43 @@ Vector_reserved:
 ;   \015 = $0D  return
 ;   \012 = $0A  newline
 
-; --------------------------------------------------------------------
-; VT-100 Welcome screen
-
-STRVT100Title:		fcc 	"ALIX-32 MONITOR"
-					fcc 	"\0"
-
-STRVT100Subtitle:	fcc 	"VT-100 TERMINAL"
-					fcc 	"\0"
-
-STRVT100HelpInfo:	fcc 	"Type HELP for commands\0"
-
 ;	----------------------------------------------------------------------------------------------------
-; VT-100 HELP strings
+;   VT-100 HELP strings
 
-STRVT100HelpHeader: fcc 	"ALIX-32 MONITOR - HELP\0"
+STRHelpHeader:      fcc 	"ALIX-32 MONITOR - HELP\0"
 STRHelpSystem:		fcc 	"SYSTEM                              "
 					fcc 	"\0"
-STRHelpSystemCmd:	fcc 	"HELP      CLS       VER      MEMSIZE"
-                    fcc 	"\0"
-STRHelpMemory:		fcc 	"MEMORY                              "
-					fcc 	"\0"
-STRHelpMemoryCmd1:	fcc 	"PEEK    POKE    DUMP    DISASM\0"
-STRHelpMemoryCmd2:	fcc 	"COPY    ORI     ANDI    BSET    BCLR"
-                    fcc 	"\0"
+STRHelpSystemCmd:	fcc 	"HELP/?   CLS   VER   MEMSIZE\0"
 STRHelpPrograms:	fcc 	"PROGRAMS                            "
 					fcc 	"\0"
-STRHelpProgramsCmd:	fcc 	"LIST            RUN             LOAD"
-                    fcc 	"\0"
+STRHelpList:        fcc     "LIST\0"
+STRHelpRun:         fcc     "RUN <addr>\0"
+STRHelpLoad:        fcc     "LOAD <addr>\0"
+STRHelpMemory:		fcc 	"MEMORY                              "
+					fcc 	"\0"
+STRHelpPeek:        fcc     "PEEK <addr>\0"
+STRHelpPoke:        fcc     "POKE <value>,<addr>\0"
+STRHelpDump:        fcc     "DUMP <count>,<addr>\0"
+STRHelpDisasm:      fcc     "DISASM <count>,<addr>\0"
+STRHelpCopy:        fcc     "COPY <count>,<source>,<destination>\0"
+STRHelpOri:         fcc     "ORI <mask>,<addr>\0"
+STRHelpAndi:        fcc     "ANDI <mask>,<addr>\0"
+STRHelpBset:        fcc     "BSET <bit>,<addr>\0"
+STRHelpBclr:        fcc     "BCLR <bit>,<addr>\0"
+STRHelpGames:		fcc 	"GAMES                               "
+					fcc 	"\0"
+STRHelpGamesCmd:	fcc 	"TICTACTOE\0"
 STRHelpHardware:	
 					fcc 	"HARDWARE                            "
 					fcc 	"\0"
-STRHelpHardwareCmd1:fcc 	"SETPIA    RDPIA     WRPIA\0"
-STRHelpHardwareCmd2:fcc 	"SW1       SW2       SW3      MEMTEST"
-                    fcc 	"\0"
-STRHelpTerminal:	fcc 	"TERMINAL                            "
-					fcc 	"\0"
-STRHelpTerminalCmd:	fcc 	"VT100 ON            VT100 OFF\0"
-STRHelpGames:		fcc 	"GAMES                               "
-					fcc 	"\0"
-STRHelpGamesCmd:	fcc 	"TICTACTOE"
-                    fcc 	"\0"
+STRHelpSetPia:      fcc     "SETPIA A/B,I/O\0"
+STRHelpReadPia:     fcc     "RDPIA A/B\0"
+STRHelpWritePia:    fcc     "WRPIA A/B,<value>\0"
+STRHelpSwitches:    fcc     "SW1   SW2   SW3\0"
+STRHelpMemTest:     fcc     "MEMTEST\0"
+STRHelpNumbers:     fcc     "Numbers: decimal by default, $hexadecimal, %binary\0"
 ;	----------------------------------------------------------------------------------------------------
-STRVT100BlankLine:
+STRBlankLine:
                     fcc 	"                                                                                "
                     fcb 	0
 ;	----------------------------------------------------------------------------------------------------
@@ -4347,10 +4287,9 @@ STRSystemStart:
                     fcc     "( o.o )   RAM detected: "
 					fcc 	"\0"
 STRStartupHelp:
-                    fcc     " > ^ <    Type HELP for commands\015\012\0"
+                    fcc     " > ^ <    Type HELP for commands.VT100 Terminal\015\012\0"
 
 ;	----------------------------------------------------------------------------------------------------
-STRPromptCLI		fcc		"CLI>\0"
 STRPromptVT100   	fcc 	"ALIX>\0"
 ;	----------------------------------------------------------------------------------------------------
 
@@ -4362,13 +4301,10 @@ STRVersion			fcc		"Alix Version: \0"
 STRDiagCartOk		fcc		"Diagnostic cartridge inserted.\015\012\0"
 STRAutCartOk		fcc		"Automatic cartridge inserted.\015\012\0"
 STRAppCartOk		fcc		"Application cartridge inserted.\015\012\0"
-STRMemTest			fcc 	"Memory test running...\015\012\0"
 STRList				fcc		"List of applications:\015\012\0"
 STRListFailed		fcc		"No application cartridge inserted.\015\012\0"
 STRCountApp			fcc		"Count: \0"
 STRLoading			fcc		"Loading at $\0"
-STRVT100On          fcc 	"ON\0"
-STRVT100Off         fcc 	"OFF\0"
 ;	----------------------------------------------------------------------------------------------------
 ; 	VT-100 DUMP screen
 
@@ -4378,8 +4314,6 @@ STRVT100DisasmTitle:
                     fcc    "ALIX-32 MONITOR - DISASM\0"
 STRDumpContinuePrompt:
                     fcc 	"SPACE: CONTINUE  Q: QUIT\0"
-STRTicRequiresVT100:
-                    fcc     "TICTACTOE requires VT100 mode.\015\012\0"
 STRVT100TicTitle:
                     fcc     "ALIX-32 MONITOR - TIC-TAC-TOE\0"
 STRVT100TicInstructions:
@@ -4405,25 +4339,19 @@ STRDumpHeader:
 
 ; --------------------------------------------------------------------
 ; VT100 MEMORY TEST screen
-STRVT100MemTestTitle:
+STRMemTestTitle:
                     fcc 	"ALIX-32 MONITOR - MEMORY TEST\0"
 
-STRVT100MemTestLabel:
-                    fcc 	"Memory test in progress...\0"
+STRMemTestPassed:
+                    fcc 	"TEST PASSED\0"
 
-STRVT100MemTestBar: fcc 	"[........................................]\0"
-
-STRVT100MemTestPassed:
-                    fcc 	"MEMORY TEST PASSED\0"
-
-STRVT100MemTestFailed:
-                    fcc 	"MEMORY TEST FAILED\0"
+STRMemTestFailed:
+                    fcc 	"TEST FAILED\0"
 ;	----------------------------------------------------------------------------------------------------
 STRSorry            fcc		"Unknown command.\015\012\0"
 STRSyntErr       	fcc		"Syntax error.\015\012\0"
 STRHow				fcc		"Invalid bit number (0-7).\015\012\0"
 STRWhat				fcc		"Invalid input.\015\012\0"
-STRFailed			fcc		"Memory test failed.\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
 system_irq			fcc		"IRQ!\015\012\0"
 system_firq			fcc		"FIRQ!\015\012\0"
@@ -4432,30 +4360,6 @@ system_sw1			fcc		"SW1 interrupt.\015\012\0"
 system_sw2			fcc		"SW2 interrupt.\015\012\0"
 system_sw3			fcc		"SW3 interrupt.\015\012\0"
 ;	----------------------------------------------------------------------------------------------------
-STRHelp				fcc 	"HELP/? : Commands list\015\012" 
-                    fcc 	"CLS    : CLear Screen\015\012" 
-					fcc		"VER    : VERsion\015\012" 
-					fcc		"MEMSIZE: Memory size\015\012" 
-					fcc		"LIST   : LIST contents of App Cartridge\015\012" 
-					fcc 	"RUN    : RUN <AE> Run a program\015\012" 
-					fcc 	"LOAD   : LOAD <AE> Load a program\015\012" 
-					fcc		"PEEK   : READ <AE>\015\012" 
-					fcc		"POKE   : WRITE <byte>,<AE>\015\012" 
-					fcc		"DUMP   : DUMP <byte>,<AE>\015\012" 
-                    fcc		"DISASM : DISAM <count>,<address>\015\012"
-					fcc		"COPY   : COPY <byte>,<SAE>,<DAE>\015\012" 
-					fcc		"ORI    : ORI <mask>,<AE>\015\012" 
-					fcc		"ANDI   : ANDI <mask>,<AE>\015\012" 
-					fcc		"BSET   : BSET [0-7],<AE>\015\012" 
-					fcc		"BCLR   : BCLR [0-7],<AE>\015\012" 
-					fcc		"SETPIA : PIA set A/B,[I/O]\015\012" 
-					fcc		"RDPIA  : PIA Read A/B\015\012" 
-					fcc		"WRPIA  : PIA Write <byte>,A/B\015\012" 
-					fcc		"SW1/2/3: SW interrupt\015\012" 
-					fcc		"MEMTEST: MEMory TEST\015\012" 
-					fcc		"VT100  : VT100 ON or OFF\015\012" 
-					fcc 	"\0"
-
 ;	----------------------------------------------------------------------------------------------------
 ;	Disassembler mnemonics and lookup tables
 STRDisNop          fcc     "NOP\0"
@@ -4671,7 +4575,6 @@ CMDPIARD			fcc		"RDPIA\0"
 CMDPIAWR			fcc		"WRPIA\0"
 CMDMemTest			fcc 	"MEMTEST\0"
 CMDLoad				fcc 	"LOAD\0"
-CMDVT100            fcc 	"VT100\0"
 CMDTicTacToe        fcc     "TICTACTOE\0"
 ;	----------------------------------------------------------------------------------------------------
 ;	Jmp table for CLI commands
@@ -4723,8 +4626,6 @@ DispatchCommands	fdb 	CMDHelp
 					fdb		mnMemTest
 					fdb 	CMDLoad
 					fdb		mnLoad
-					fdb     CMDVT100
-                    fdb     mnVT100
                     fdb     CMDTicTacToe
                     fdb     mnTicTacToe
 					fdb		$0000						;	end of table
