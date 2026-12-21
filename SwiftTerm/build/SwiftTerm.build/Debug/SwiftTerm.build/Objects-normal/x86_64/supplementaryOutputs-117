@@ -1,0 +1,37 @@
+{
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Mac/MacTerminalRenderView.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalRenderView.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalRenderView.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalRenderView.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalRenderView.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalRenderView.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Mac/MacTerminalView.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalView.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalView.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalView.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalView.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MacTerminalView.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Mac/TerminalFindBar.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalFindBar.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalFindBar.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalFindBar.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalFindBar.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalFindBar.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Mac/TerminalLinkOpening.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalLinkOpening.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalLinkOpening.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalLinkOpening.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalLinkOpening.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/TerminalLinkOpening.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Mac/UntrustedTerminalLink.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/UntrustedTerminalLink.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/UntrustedTerminalLink.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/UntrustedTerminalLink.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/UntrustedTerminalLink.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/UntrustedTerminalLink.swiftdeps"
+  }
+}

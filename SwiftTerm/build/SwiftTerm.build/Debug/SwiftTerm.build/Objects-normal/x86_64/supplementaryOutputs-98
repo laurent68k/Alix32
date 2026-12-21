@@ -1,0 +1,79 @@
+{
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/CopyOnSelectMode.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CopyOnSelectMode.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CopyOnSelectMode.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CopyOnSelectMode.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CopyOnSelectMode.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CopyOnSelectMode.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/CoreGraphicsPaintHost.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreGraphicsPaintHost.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreGraphicsPaintHost.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreGraphicsPaintHost.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreGraphicsPaintHost.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreGraphicsPaintHost.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/Extensions.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/Extensions.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/Extensions.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/Extensions.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/Extensions.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/Extensions.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/ExternalRenderOwner.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/ExternalRenderOwner.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/ExternalRenderOwner.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/ExternalRenderOwner.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/ExternalRenderOwner.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/ExternalRenderOwner.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/FrameDriver.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/FrameDriver.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/FrameDriver.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/FrameDriver.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/FrameDriver.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/FrameDriver.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/GlyphFallback.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphFallback.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphFallback.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphFallback.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphFallback.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphFallback.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/Metal/CoreTextGlyphRasterizer.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreTextGlyphRasterizer.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreTextGlyphRasterizer.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreTextGlyphRasterizer.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreTextGlyphRasterizer.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/CoreTextGlyphRasterizer.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/Metal/GlyphAtlas.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphAtlas.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphAtlas.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphAtlas.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphAtlas.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/GlyphAtlas.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/Metal/MetalBufferingMode.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalBufferingMode.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalBufferingMode.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalBufferingMode.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalBufferingMode.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalBufferingMode.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/Metal/MetalError.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalError.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalError.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalError.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalError.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalError.swiftdeps"
+  },
+  "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/Sources/SwiftTerm/Apple/Metal/MetalRenderTarget.swift" : {
+    "const-values" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalRenderTarget.swiftconstvalues",
+    "dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalRenderTarget.d",
+    "diagnostics" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalRenderTarget.dia",
+    "object" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalRenderTarget.o",
+    "swift-dependencies" : "/Users/laurent/Projects/6809/Alix32/Alix32Emulator/SwiftTerm/build/SwiftTerm.build/Debug/SwiftTerm.build/Objects-normal/x86_64/MetalRenderTarget.swiftdeps"
+  }
+}

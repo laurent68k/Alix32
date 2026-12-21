@@ -1,5 +1,5 @@
 {
-  "originHash" : "97922e4fae0b1642256ab535d76e0186da764ca5224923a6237d74cd57194869",
+  "originHash" : "5da19ea596dba9ba8fbeb606c61086e743beb4983662b22da8eb60a791f579b5",
   "pins" : [
     {
       "identity" : "h",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/tayloraswift/swift-png",
       "state" : {
-        "revision" : "2d17c6c51c098628574c0383f1119892655a73a2",
-        "version" : "4.5.2"
+        "revision" : "f4a0a2149fe46789dfea35794911dee7b086aff2",
+        "version" : "4.5.3"
       }
     }
   ],

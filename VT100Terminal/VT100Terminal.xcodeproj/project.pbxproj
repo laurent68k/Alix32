@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		4D5EAA0B30D93D0D00DE287C /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 4D5EAA0A30D93D0D00DE287C /* SwiftTerm */; };
 		4D6C9EC030CEA8BF002C54CB /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 4D6C9EBF30CEA8BF002C54CB /* SwiftTerm */; };
 /* End PBXBuildFile section */
 
@@ -27,6 +28,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4D5EAA0B30D93D0D00DE287C /* SwiftTerm in Frameworks */,
 				4D6C9EC030CEA8BF002C54CB /* SwiftTerm in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -71,6 +73,7 @@
 			name = VT100Terminal;
 			packageProductDependencies = (
 				4D6C9EBF30CEA8BF002C54CB /* SwiftTerm */,
+				4D5EAA0A30D93D0D00DE287C /* SwiftTerm */,
 			);
 			productName = VT100Terminal;
 			productReference = 4D6C9EAE30CEA71C002C54CB /* VT100Terminal.app */;
@@ -101,7 +104,7 @@
 			mainGroup = 4D6C9EA530CEA71C002C54CB;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				4D6C9EBE30CEA8BF002C54CB /* XCLocalSwiftPackageReference "SwiftTerm" */,
+				4D5EAA0930D93D0D00DE287C /* XCLocalSwiftPackageReference "../SwiftTerm" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4D6C9EAF30CEA71C002C54CB /* Products */;
@@ -368,13 +371,17 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		4D6C9EBE30CEA8BF002C54CB /* XCLocalSwiftPackageReference "SwiftTerm" */ = {
+		4D5EAA0930D93D0D00DE287C /* XCLocalSwiftPackageReference "../SwiftTerm" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = SwiftTerm;
+			relativePath = ../SwiftTerm;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		4D5EAA0A30D93D0D00DE287C /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SwiftTerm;
+		};
 		4D6C9EBF30CEA8BF002C54CB /* SwiftTerm */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SwiftTerm;

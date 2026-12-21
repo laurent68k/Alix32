@@ -12,7 +12,7 @@
 
 /* Begin PBXFileReference section */
 		4DC7267A30BC1FE100ACAF23 /* Alix32Emulator.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Alix32Emulator.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4DD044B730BC385D00CD7468 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Package.swift; path = SwiftTerm/Package.swift; sourceTree = "<group>"; };
+		4DD044B730BC385D00CD7468 /* Package.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Package.swift; path = ../SwiftTerm/Package.swift; sourceTree = "<group>"; };
 		4DF6D65730BC36A900A52E4A /* iOSTerminal.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = iOSTerminal.xcodeproj; sourceTree = "<group>"; };
 		4DF6D65830BC36A900A52E4A /* MacTerminal.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = MacTerminal.xcodeproj; sourceTree = "<group>"; };
 		4DF6D77D30BC36A900A52E4A /* BidiHarness.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = BidiHarness.xcodeproj; sourceTree = "<group>"; };
@@ -400,7 +400,7 @@
 /* Begin XCLocalSwiftPackageReference section */
 		4DD044B830BC38BF00CD7468 /* XCLocalSwiftPackageReference "SwiftTerm" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = SwiftTerm;
+			relativePath = ../SwiftTerm;
 		};
 /* End XCLocalSwiftPackageReference section */
 
