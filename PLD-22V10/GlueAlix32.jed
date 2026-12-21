@@ -1,11 +1,11 @@
 
 CUPL(WM)        5.0a  Serial# 60008009
 Device          p22v10  Library DLIB-h-40-17
-Created         Sat Mar 14 17:04:05 2026
-Name            Glue6809
+Created         Mon Dec 21 14:24:38 2026
+Name            GlueAlix32
 Partno          1
 Revision        02
-Date            2026-03-09
+Date            2026-10-13
 Designer        FAVARD Laurent
 Company         laurent68k
 Assembly        None
@@ -52,8 +52,8 @@ Location        France
 *L05344 00000000000000000000000011111111
 *L05376 11111111111111111111111111111111
 *L05408 11110111101101110111011101110111
-*L05440 10111011101111110000000000000000
+*L05440 01111011101111110000000000000000
 *L05792 00000000000000000101010101010101
 *L05824 0101
-*C69FC
-*8D7B
+*C69FD
+*8E82
