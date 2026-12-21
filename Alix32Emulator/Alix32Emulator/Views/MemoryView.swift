@@ -10,15 +10,28 @@ import SwiftUI
 
 struct MemoryView: View {
     var controller: EmulatorController
+    let deviceName: String
+    let componentAddress: UInt16
     
-    @State private var baseAddress: UInt16 = 0x0000
-    @State private var addressInput: String = "0000"
+    @State private var baseAddress: UInt16
+    @State private var addressInput: String
     @State private var bytes: [UInt8] = Array(repeating: 0, count: 256)
     
     private let pageSize = 256 // 16 rows of 16 bytes
+
+    init(controller: EmulatorController, target: HardwareComponentWindowTarget) {
+        self.controller = controller
+        deviceName = target.name
+        componentAddress = target.address
+        _baseAddress = State(initialValue: target.address)
+        _addressInput = State(initialValue: String(format: "%04X", target.address))
+    }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text("\(deviceName) — $\(String(format: "%04X", baseAddress))")
+                .font(.headline)
+
             // 1. Address navigation and quick access
             HStack(spacing: 8) {
                 Text("Address ($):")
@@ -35,9 +48,7 @@ struct MemoryView: View {
                 
                 Divider().frame(height: 16)
                 
-                // Alix-32 hardware and register shortcuts
-                Button("RAM $0000") { jump(to: 0x0000) }
-                Button("ROM $C000") { jump(to: 0xC000) }
+                Button(deviceName) { jump(to: componentAddress) }
                 Button("Vectors")  { jump(to: 0xFFF0) }
                 Button("PC")        { jump(to: controller.registers.pc) }
                 Button("S")         { jump(to: controller.registers.s) }

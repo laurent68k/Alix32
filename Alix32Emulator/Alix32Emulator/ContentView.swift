@@ -11,66 +11,15 @@ import SwiftTerm
 struct ContentView: View {
 
     @Bindable var controller: EmulatorController
-    @State private var selectedTheme: TerminalTheme = .dec
+    @Binding var selectedTheme: TerminalTheme
     @Environment(\.openWindow) private var openWindow
     
     var body: some View {
 
         VStack(spacing: 0) {
 
-            HStack {
-
-                Spacer()
-
-                Picker("Hardware", selection: Binding<String>(
-                    get: { controller.selectedHardware?.name ?? "" },
-                    set: { controller.selectHardware(named: $0) }
-                )) {
-                    ForEach(controller.hardwareConfigurations) { hardware in
-                        Text(hardware.name).tag(hardware.name)
-                    }
-                }
-                .pickerStyle(.menu)
-
-                Picker("Firmware", selection: Binding<Firmware>(
-                    get: { controller.selectedFirmware },
-                    set: { controller.selectedFirmware = $0 }
-                )) {
-                    ForEach(Firmware.allCases) { firmware in
-                        Text(firmware.rawValue).tag(firmware)
-                    }
-                }
-                .pickerStyle(.menu)
-
-                Picker("Theme", selection: $selectedTheme) {
-                    ForEach(TerminalTheme.allCases) { theme in
-                        Text(theme.title).tag(theme)
-                    }
-                }
-                .pickerStyle(.menu)
-
-                Button("Registers") {
-                    openWindow(id: "registers")
-                }
-                
-                Button("Memory") {
-                    openWindow(id: "memory")
-                }
-
-                Button("MC6821") {
-                    openWindow(id: "mc6821")
-                }
-                .disabled(controller.mc6821States.isEmpty)
-                
-                Divider().frame(height: 16)
-
-                Button("Reset") { controller.reset() }
-                Button("Run") { controller.run() }
-                Button("Pause") { controller.pause() }
-            }
-            .padding()
-
             HStack(spacing: 16) {
+                
                 Toggle("Timer (60 Hz)", isOn: $controller.timerEnabled)
                     .toggleStyle(.switch)
 
@@ -83,9 +32,15 @@ struct ContentView: View {
                 .frame(width: 220)
 
                 Spacer()
+                
+                Divider().frame(height: 20)
+
+                Button("Reset") { controller.reset() }
+                Button("Run") { controller.run() }
+                Button("Pause") { controller.pause() }
             }
             .padding(.horizontal)
-            .padding(.bottom, 8)
+            .padding(.vertical, 12)
 
             Divider()
 
@@ -121,7 +76,7 @@ struct ContentView: View {
                 .ignoresSafeArea()
         )
         .alert(
-            "Erreur de configuration matérielle",
+            "Hardware Configuration Error",
             isPresented: Binding(
                 get: { controller.hardwareError != nil },
                 set: { if !$0 { controller.hardwareError = nil } }

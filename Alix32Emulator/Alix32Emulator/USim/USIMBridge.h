@@ -12,7 +12,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Structure contenant l'état complet des registres du MC6809
+// Structure containing the complete state of the MC6809 registers
 typedef struct {
     uint16_t pc;
     uint16_t u;
@@ -51,7 +51,7 @@ typedef NS_ENUM(NSInteger, USIMTimerInterruptType) {
 };
 
 @protocol USIMSerialDelegate <NSObject>
-- (void)didTransmitByte:(uint8_t)byte;
+- (void)didTransmitByte:(uint8_t)byte fromAddress:(uint16_t)address;
 @end
 
 @interface USIMBridge : NSObject
@@ -70,7 +70,7 @@ typedef NS_ENUM(NSInteger, USIMTimerInterruptType) {
 - (void)stepInstructions:(NSInteger)count;
 - (void)setTimerEnabled:(BOOL)enabled;
 - (void)setTimerInterruptType:(USIMTimerInterruptType)type;
-- (void)receiveSerialByte:(uint8_t)byte;
+- (void)receiveSerialByte:(uint8_t)byte atAddress:(uint16_t)address;
 - (MC6809Registers)getRegisters;
 - (NSData *)readBytesAtAddress:(uint16_t)address length:(NSUInteger)length;
 - (void)writeByte:(uint8_t)byte atAddress:(uint16_t)address;

@@ -3,7 +3,7 @@
 ;
 ;	Version:	2.0
 ;	Created:	2012 September 04	
-;	Updated:	2026 December 520
+;	Updated:	2026 December 21
 ;	Author:		Laurent Favard
 ;	Contact:	laurent68k.ios@gmail.com
 ;
@@ -193,7 +193,7 @@ TicScanCount        rmb 1
 					bra		OSStart
 					fcc		"6809"
 					fcb		2,0
-					fcb		$20,$26,$12,$04
+					fcb		$20,$26,$12,$21
 					fdb		FunctionsTable
 					
 OSStart:			;	Initialize temporary stack pointers
@@ -3024,6 +3024,8 @@ mnClear:
                     lbsr    VT100_ClearScreen
                     lbsr    VT100_CursorHome
 
+					lbra	Mainloop
+
 ;	----------------------------------------------------------------------------------------------------
 ; 	Display VT-100 HELP screen
 ; 	Screen: 80 columns x 24 rows
@@ -4410,14 +4412,9 @@ STRDumpHeader:
 
 ; --------------------------------------------------------------------
 ; VT100 MEMORY TEST screen
-STRMemTestTitle:
-                    fcc 	"ALIX-32 MONITOR - MEMORY TEST\0"
-
-STRMemTestPassed:
-                    fcc 	"TEST PASSED\0"
-
-STRMemTestFailed:
-                    fcc 	"TEST FAILED\0"
+STRMemTestTitle:    fcc 	"ALIX-32 MONITOR - MEMORY TEST\0"
+STRMemTestPassed:   fcc 	"TEST PASSED\0"
+STRMemTestFailed:   fcc 	"TEST FAILED\0"
 ;	----------------------------------------------------------------------------------------------------
 STRSorry            fcc		"Unknown command.\015\012\0"
 STRSyntErr       	fcc		"Syntax error.\015\012\0"

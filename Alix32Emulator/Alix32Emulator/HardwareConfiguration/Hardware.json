@@ -3,22 +3,42 @@
     "name": "Alix-32",
     "devices": [
       {
+        "name": "ROM 16KB",
+        "type": "ROM",
+        "address": "0xC000",
+        "size": 16384,
+        "usage": "Bootloader"
+      },
+      {
+        "name": "MC6821 PIA",
+        "type": "MC6821",
+        "address": "0xBC20",
+        "usage": "Undefined"
+      },
+      {
+        "name": "MC6850 UART C64",
+        "type": "MC6850",
+        "address": "0xBC10",
+        "usage": "Undefined"
+      },
+      {
+        "name": "MC6850 UART USB",
+        "type": "MC6850",
+        "address": "0xBC00",
+        "usage": "Terminal"
+      },
+      {
+        "name": "Cartridge 4KB",
+        "type": "ROM",
+        "address": "0x8000",
+        "size": 4096,
+        "usage": "Cartridge"
+      },
+      {
+        "name": "RAM 32KB",
         "type": "RAM",
         "address": "0x0000",
         "size": 32768
-      },
-      {
-        "type": "MC6850",
-        "address": "0xBC00"
-      },
-      {
-        "type": "MC6821",
-        "address": "0xBC20"
-      },
-      {
-        "type": "ROM",
-        "address": "0xC000",
-        "size": 16384
       }
     ]
   },
@@ -26,18 +46,23 @@
     "name": "Grant'SBC",
     "devices": [
       {
+        "name": "ROM 16KB",
+        "type": "ROM",
+        "address": "0xC000",
+        "size": 16384,
+        "usage": "Bootloader"
+      },
+      {
+        "name": "6850",
+        "type": "MC6850",
+        "address": "0xA000",
+        "usage": "Terminal"
+      },
+      {
+        "name": "RAM 32KB",
         "type": "RAM",
         "address": "0x0000",
         "size": 32768
-      },
-      {
-        "type": "MC6850",
-        "address": "0xA000"
-      },
-      {
-        "type": "ROM",
-        "address": "0xC000",
-        "size": 16384
       }
     ]
   },
@@ -45,22 +70,29 @@
     "name": "ReadBoard-1",
     "devices": [
       {
+        "name": "ROM 8KB",
+        "type": "ROM",
+        "address": "0xE000",
+        "size": 8192,
+        "usage": "Bootloader"
+      },
+      {
+        "name": "MC6821 PIA",
+        "type": "MC6821",
+        "address": "0xD004",
+        "usage": "Undefined"
+      },
+      {
+        "name": "MC6850 UART",
+        "type": "MC6850",
+        "address": "0xD000",
+        "usage": "Terminal"
+      },
+      {
+        "name": "RAM 32KB",
         "type": "RAM",
         "address": "0x0000",
         "size": 32768
-      },
-      {
-        "type": "MC6850",
-        "address": "0xD000"
-      },
-      {
-        "type": "MC6821",
-        "address": "0xD004"
-      },
-      {
-        "type": "ROM",
-        "address": "0xE000",
-        "size": 8192
       }
     ]
   }

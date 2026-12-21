@@ -1,34 +1,12 @@
+//
+//  HardwareDeviceConfiguration.swift
+//  Alix32Emulator
+//
+//  Created by Laurent Favard on 21/12/2026.
+//
+
+
 import Foundation
-
-struct HardwareDeviceConfiguration: Codable {
-    let type: HardwareDeviceType
-    let address: String
-    let size: UInt32?
-
-    var addressValue: UInt32? {
-        guard address.hasPrefix("0x") else { return nil }
-        return UInt32(address.dropFirst(2), radix: 16)
-    }
-
-    var bridgeValue: [String: Any]? {
-        guard !isUnknown else { return nil }
-        var value: [String: Any] = [
-            "type": type.rawValue,
-            "address": NSNumber(value: addressValue ?? 0)
-        ]
-        if let size {
-            value["size"] = NSNumber(value: size)
-        }
-        return value
-    }
-
-    var isUnknown: Bool {
-        if case .unknown = type {
-            return true
-        }
-        return false
-    }
-}
 
 struct HardwareConfiguration: Codable, Identifiable {
     let name: String
@@ -36,8 +14,22 @@ struct HardwareConfiguration: Codable, Identifiable {
 
     var id: String { name }
 
-    var firmwareROM: HardwareDeviceConfiguration? {
-        devices.first { $0.type == .rom }
+    var firmwareROMs: [HardwareDeviceConfiguration] {
+        let bootloaderROMs = devices.filter {
+            $0.type == .rom && $0.effectiveUsage == .bootloader
+        }
+        if !bootloaderROMs.isEmpty {
+            return bootloaderROMs
+        }
+        return Array(devices.filter {
+            $0.type == .rom && $0.effectiveUsage == .undefined
+        }.prefix(1))
+    }
+
+    var terminalDevice: HardwareDeviceConfiguration? {
+        devices.first {
+            $0.type == .mc6850 && $0.effectiveUsage == .terminal
+        }
     }
 
     func validate() throws {
@@ -47,16 +39,34 @@ struct HardwareConfiguration: Codable, Identifiable {
         }
 
         var ranges: [(start: UInt32, end: UInt32)] = []
-        var deviceTypes = Set<HardwareDeviceType>()
-
         for device in devices {
             if device.isUnknown {
                 continue
             }
-            let allowsMultipleDevices = device.type == .mc6821
-            guard let address = device.addressValue, address <= 0xFFFF,
-                  allowsMultipleDevices || deviceTypes.insert(device.type).inserted else {
+            guard !device.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let address = device.addressValue, address <= 0xFFFF else {
                 throw HardwareConfigurationError.invalidDevice(name, device.type.rawValue)
+            }
+
+            if device.type == .rom || device.type == .mc6850 {
+                guard device.usage != nil else {
+                    throw HardwareConfigurationError.missingUsage(
+                        name,
+                        device.name,
+                        device.type.rawValue
+                    )
+                }
+            }
+
+            switch (device.effectiveUsage, device.type) {
+            case (.undefined, _), (.bootloader, .rom), (.cartridge, .rom), (.terminal, .mc6850):
+                break
+            default:
+                throw HardwareConfigurationError.invalidUsage(
+                    name,
+                    device.name,
+                    device.effectiveUsage.rawValue
+                )
             }
 
             let size: UInt32
@@ -94,7 +104,21 @@ struct HardwareConfiguration: Codable, Identifiable {
             ranges.append((address, end))
         }
 
-        guard firmwareROM != nil else {
+        let terminalDevices = devices.filter {
+            $0.type == .mc6850 && $0.effectiveUsage == .terminal
+        }
+        guard terminalDevices.count <= 1 else {
+            throw HardwareConfigurationError.multipleTerminalDevices(name)
+        }
+
+        let bootloaderROMs = devices.filter {
+            $0.type == .rom && $0.effectiveUsage == .bootloader
+        }
+        guard bootloaderROMs.count <= 1 else {
+            throw HardwareConfigurationError.multipleBootloaderROMs(name)
+        }
+
+        guard !firmwareROMs.isEmpty else {
             throw HardwareConfigurationError.missingROM(name)
         }
     }
@@ -123,31 +147,48 @@ struct HardwareConfiguration: Codable, Identifiable {
     }
 }
 
+struct HardwareComponentWindowTarget: Codable, Hashable {
+    let name: String
+    let address: UInt16
+}
+
 enum HardwareConfigurationError: LocalizedError {
     case missingFile
     case noProfiles
     case invalidProfile(String)
     case invalidDevice(String, String)
+    case missingUsage(String, String, String)
+    case invalidUsage(String, String, String)
     case overlappingDevices(String)
     case missingROM(String)
+    case multipleBootloaderROMs(String)
+    case multipleTerminalDevices(String)
     case duplicateName(String)
 
     var errorDescription: String? {
         switch self {
         case .missingFile:
-            return "Le fichier Hardware.json est introuvable dans l’application."
+            return "The Hardware.json file could not be found in the app."
         case .noProfiles:
-            return "Aucune configuration matérielle n’est définie."
+            return "No hardware configurations are defined."
         case .invalidProfile(let name):
-            return "La configuration « \(name) » est vide ou ne possède pas de nom."
+            return "The “\(name)” configuration is empty or has no name."
         case .invalidDevice(let profile, let type):
-            return "Le composant \(type) de « \(profile) » a une adresse ou une taille invalide."
+            return "The \(type) component in “\(profile)” has an invalid address or size."
+        case .missingUsage(let profile, let device, let type):
+            return "The \(type) component “\(device)” in “\(profile)” must declare a usage."
+        case .invalidUsage(let profile, let device, let usage):
+            return "Usage “\(usage)” is invalid for “\(device)” in “\(profile)”."
         case .overlappingDevices(let profile):
-            return "Les plages mémoire de « \(profile) » se chevauchent."
+            return "Memory ranges overlap in “\(profile)”."
         case .missingROM(let profile):
-            return "La configuration « \(profile) » ne définit aucune ROM pour le firmware."
+            return "The “\(profile)” configuration has no Bootloader or Undefined ROM for firmware."
+        case .multipleBootloaderROMs(let profile):
+            return "The “\(profile)” configuration has more than one Bootloader ROM."
+        case .multipleTerminalDevices(let profile):
+            return "The “\(profile)” configuration has more than one MC6850 assigned to the terminal."
         case .duplicateName(let name):
-            return "Le nom de configuration « \(name) » est utilisé plusieurs fois."
+            return "The hardware configuration name “\(name)” is used more than once."
         }
     }
 }

@@ -42,6 +42,8 @@ class EmulatorController: NSObject, USIMSerialDelegate {
     // Register state exposed to all SwiftUI windows
     var registers = MC6809Registers()
     var mc6821States: [MC6821State] = []
+    private(set) var serialSpyModels: [UInt16: SerialSpyModel] = [:]
+    private(set) var terminalSerialAddress: UInt16?
     
     override init() {
         super.init()
@@ -83,6 +85,22 @@ class EmulatorController: NSObject, USIMSerialDelegate {
 
     private func applyHardware(_ hardware: HardwareConfiguration) throws {
         try usim.configureHardware(hardware.devices.compactMap(\.bridgeValue))
+        serialSpyModels = Dictionary(
+            uniqueKeysWithValues: hardware.devices.compactMap { device in
+                guard device.type == .mc6850,
+                      let address = device.addressValue,
+                      address <= 0xFFFF else {
+                    return nil
+                }
+                return (UInt16(address), SerialSpyModel())
+            }
+        )
+        if let terminalDevice = hardware.terminalDevice,
+           let address = terminalDevice.addressValue {
+            terminalSerialAddress = UInt16(exactly: address)
+        } else {
+            terminalSerialAddress = nil
+        }
         usim.setTimerEnabled(timerEnabled)
         usim.setTimerInterruptType(timerInterruptSelection.bridgeValue)
     }
@@ -138,23 +156,28 @@ class EmulatorController: NSObject, USIMSerialDelegate {
             portA: state.portAInput,
             portB: state.portBInput
         ) else {
-            hardwareError = String(format: "Le MC6821 à l’adresse $%04X n’est plus configuré.", address)
+            hardwareError = String(format: "The MC6821 at address $%04X is no longer configured.", address)
             return
         }
         refreshMC6821States()
     }
-    
+
     // Receives bytes transmitted by the 6809 and displays them in SwiftTerm
-    func didTransmitByte(_ byte: UInt8) {
+    func didTransmitByte(_ byte: UInt8, fromAddress address: UInt16) {
         DispatchQueue.main.async {
-            self.terminalView?.feed(byteArray: [byte])
+            self.serialSpyModels[address]?.appendSent(byte)
+            if self.terminalSerialAddress == address {
+                self.terminalView?.feed(byteArray: [byte])
+            }
         }
     }
     
     // Sends keystrokes entered in SwiftTerm to the 6809
     func receiveInput(_ bytes: [UInt8]) {
+        guard let address = terminalSerialAddress else { return }
         for byte in bytes {
-            usim.receiveSerialByte(byte)
+            serialSpyModels[address]?.appendReceived(byte)
+            usim.receiveSerialByte(byte, atAddress: address)
         }
     }
     
@@ -198,6 +221,7 @@ class EmulatorController: NSObject, USIMSerialDelegate {
         refreshRegisters()
         
         terminalView?.feed(text: "\u{1B}[2J\u{1B}[H")
+        run()
     }
     
     func sendOutput(_ text: String) {
@@ -217,27 +241,39 @@ class EmulatorController: NSObject, USIMSerialDelegate {
 
     
     fileprivate func loadROM() {
-        guard let rom = selectedHardware?.firmwareROM,
-              let address = rom.addressValue,
-              address <= 0xFFFF else {
-            hardwareError = "La configuration matérielle sélectionnée ne fournit pas d’adresse de ROM valide."
+        guard let roms = selectedHardware?.firmwareROMs, !roms.isEmpty else {
+            hardwareError = "The selected hardware configuration does not provide a valid ROM address."
             return
         }
 
-        guard let size = rom.size,
-              let fileURL = Bundle.main.url(forResource: selectedFirmware.rawValue, withExtension: "bin") else {
-            hardwareError = "Le firmware ou la taille de ROM de la configuration est introuvable."
+        guard let fileURL = Bundle.main.url(forResource: selectedFirmware.rawValue, withExtension: "bin") else {
+            hardwareError = "The firmware file for this configuration could not be found."
             return
         }
+
         do {
             let romData = try Data(contentsOf: fileURL)
-            guard romData.count <= size else {
-                hardwareError = "Le firmware dépasse la taille de ROM définie pour « \(selectedHardware?.name ?? "") »."
-                return
+
+            var targetAddresses: [UInt16] = []
+            for rom in roms {
+                guard let address = rom.addressValue,
+                      address <= 0xFFFF,
+                      let size = rom.size else {
+                    hardwareError = "The bootloader ROM “\(rom.name)” has an invalid address or size."
+                    return
+                }
+                guard romData.count <= size else {
+                    hardwareError = "The firmware exceeds the size of the “\(rom.name)” ROM."
+                    return
+                }
+                targetAddresses.append(UInt16(address))
             }
-            usim.loadROM(romData, atAddress: UInt16(address))
+
+            for address in targetAddresses {
+                usim.loadROM(romData, atAddress: address)
+            }
         } catch {
-            hardwareError = "Impossible de charger le firmware : \(error.localizedDescription)"
+            hardwareError = "Unable to load firmware: \(error.localizedDescription)"
         }
     }
 

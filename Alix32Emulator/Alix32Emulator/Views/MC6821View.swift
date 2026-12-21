@@ -2,19 +2,23 @@ import SwiftUI
 
 struct MC6821View: View {
     var controller: EmulatorController
+    let target: HardwareComponentWindowTarget?
 
     var body: some View {
+        let states = controller.mc6821States.filter { state in
+            target == nil || state.address == target?.address
+        }
         Group {
-            if controller.mc6821States.isEmpty {
+            if states.isEmpty {
                 ContentUnavailableView(
-                    "Aucun MC6821 configuré",
+                    "No MC6821 configured",
                     systemImage: "cpu"
                 )
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        ForEach(controller.mc6821States) { state in
-                            MC6821DeviceView(state: state) { port, bit, high in
+                        ForEach(states) { state in
+                            MC6821DeviceView(state: state, name: target?.name) { port, bit, high in
                                 controller.setMC6821Pin(
                                     address: state.address,
                                     port: port,
@@ -30,15 +34,21 @@ struct MC6821View: View {
         }
         .frame(minWidth: 620, minHeight: 300)
     }
+
+    init(controller: EmulatorController, target: HardwareComponentWindowTarget? = nil) {
+        self.controller = controller
+        self.target = target
+    }
 }
 
 private struct MC6821DeviceView: View {
     let state: MC6821State
+    let name: String?
     let setPin: (MC6821Port, Int, Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("MC6821 — $\(String(format: "%04X", state.address))")
+            Text("\(name.map { "\($0) — " } ?? "")MC6821 — $\(String(format: "%04X", state.address))")
                 .font(.headline)
 
             MC6821PortView(
@@ -108,7 +118,7 @@ private struct MC6821PortView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isOutput)
-                    .accessibilityLabel("Port \(title), broche \(bit), \(isOutput ? "sortie" : "entrée"), niveau \(isHigh ? "haut" : "bas")")
+                    .accessibilityLabel("Port \(title), pin \(bit), \(isOutput ? "output" : "input"), \(isHigh ? "high" : "low")")
                 }
             }
         }

@@ -75,7 +75,7 @@ private:
     AlixInterruptType interruptType = AlixInterruptType::irq;
 };
 
-// Sous-classe de mc6809 pour accéder aux registres protected sans modifier USIM
+// Subclass mc6809 to access protected registers without modifying USIM.
 class Alix6809 : public mc6809 {
 private:
     std::shared_ptr<AlixPeriodicTimer> timer;
@@ -97,7 +97,7 @@ public:
         regs.a  = a;
         regs.b  = b;
         regs.dp = dp;
-        regs.cc = cc; // Note : si cc est un Byte direct dans votre mc6809.h, utilisez `cc`
+        regs.cc = cc; // If cc is a Byte directly in mc6809.h, use `cc`.
         return regs;
     }
 
@@ -138,7 +138,7 @@ public:
 
     Byte read(Word offset) override {
         if (offset == 0) {
-            // Bit 1 (0x02) = TDRE prêt à émettre | Bit 0 (0x01) = RDRF caractère reçu
+            // Bit 1 (0x02) = TDRE, ready to transmit | Bit 0 (0x01) = RDRF, character received
             return 0x02 | (rxQueue.empty() ? 0x00 : 0x01);
         } else {
             if (!rxQueue.empty()) {
@@ -155,7 +155,7 @@ public:
                 resetReceiver();
             }
         } else if (offset == 1 && delegate) {
-            [delegate didTransmitByte:val];
+            [delegate didTransmitByte:val fromAddress:address];
         }
     }
 };
@@ -184,7 +184,7 @@ public:
     }
 
     void write(Word offset, Byte val) override {
-        // Lecture seule : on ignore toute tentative d'écriture en ROM
+        // Read-only: ignore any attempt to write to ROM.
     }
 };
 
@@ -215,11 +215,10 @@ public:
 @implementation USIMBridge {
     std::unique_ptr<Alix6809> _cpu;
     std::shared_ptr<AlixPeriodicTimer> _timer;
-    std::shared_ptr<RAM> _ram;
-    std::shared_ptr<AlixROM> _rom;
-    std::shared_ptr<AlixSerialDevice> _serial;
+    std::vector<std::shared_ptr<RAM>> _rams;
+    std::vector<std::pair<Word, std::shared_ptr<AlixROM>>> _roms;
+    std::vector<std::pair<Word, std::shared_ptr<AlixSerialDevice>>> _serials;
     std::vector<std::pair<Word, std::shared_ptr<mc6821>>> _pias;
-    Word _romBase;
 }
 
 - (instancetype)init {
@@ -240,11 +239,10 @@ public:
                                userInfo:@{NSLocalizedDescriptionKey: message}];
     };
 
-    std::shared_ptr<RAM> ram;
-    std::shared_ptr<AlixROM> rom;
-    std::shared_ptr<AlixSerialDevice> serial;
+    std::vector<std::shared_ptr<RAM>> rams;
+    std::vector<std::pair<Word, std::shared_ptr<AlixROM>>> roms;
+    std::vector<std::pair<Word, std::shared_ptr<AlixSerialDevice>>> serials;
     std::vector<std::pair<Word, std::shared_ptr<mc6821>>> pias;
-    Word romBase = 0;
     struct Mapping {
         MappedDevice::shared_ptr device;
         Word base;
@@ -257,13 +255,13 @@ public:
         NSNumber *addressValue = device[@"address"];
         if (![type isKindOfClass:NSString.class] ||
             ![addressValue isKindOfClass:NSNumber.class]) {
-            if (error) *error = configurationError(@"Un composant ne contient pas de type ou d’adresse valide.");
+            if (error) *error = configurationError(@"A device is missing a valid type or address.");
             return NO;
         }
 
         unsigned long address = addressValue.unsignedLongValue;
         if (address > 0xFFFF) {
-            if (error) *error = configurationError(@"L’adresse d’un composant dépasse l’espace 16 bits.");
+            if (error) *error = configurationError(@"A device address exceeds the 16-bit address space.");
             return NO;
         }
 
@@ -272,36 +270,32 @@ public:
             unsigned long size = [sizeValue isKindOfClass:NSNumber.class] ? sizeValue.unsignedLongValue : 0;
             if (size == 0 || size > 0x10000 || (size & (size - 1)) != 0 ||
                 address % size != 0 || address + size > 0x10000) {
-                if (error) *error = configurationError(@"La taille ou l’adresse d’une mémoire est invalide.");
+                if (error) *error = configurationError(@"A memory device has an invalid size or address.");
                 return NO;
             }
             Word mask = static_cast<Word>(~(size - 1));
             if ([type isEqualToString:@"RAM"]) {
-                if (ram) {
-                    if (error) *error = configurationError(@"Une seule RAM est actuellement prise en charge.");
-                    return NO;
-                }
-                ram = std::make_shared<RAM>(size);
+                auto ram = std::make_shared<RAM>(size);
+                rams.push_back(ram);
                 mappings.push_back({ram, static_cast<Word>(address), mask});
             } else {
-                if (rom) {
-                    if (error) *error = configurationError(@"Une seule ROM est actuellement prise en charge.");
-                    return NO;
-                }
-                rom = std::make_shared<AlixROM>(size);
-                romBase = static_cast<Word>(address);
-                mappings.push_back({rom, romBase, mask});
+                auto rom = std::make_shared<AlixROM>(size);
+                Word base = static_cast<Word>(address);
+                roms.push_back({base, rom});
+                mappings.push_back({rom, base, mask});
             }
         } else if ([type isEqualToString:@"MC6850"]) {
-            if (serial || device[@"size"] != nil || (address & 1) != 0 || address + 2 > 0x10000) {
-                if (error) *error = configurationError(@"La configuration du MC6850 est invalide ou dupliquée.");
+            if (device[@"size"] != nil || (address & 1) != 0 || address + 2 > 0x10000) {
+                if (error) *error = configurationError(@"The MC6850 configuration is invalid.");
                 return NO;
             }
-            serial = std::make_shared<AlixSerialDevice>(static_cast<Word>(address));
-            mappings.push_back({serial, static_cast<Word>(address), static_cast<Word>(~0x0001)});
+            Word base = static_cast<Word>(address);
+            auto serial = std::make_shared<AlixSerialDevice>(base);
+            serials.push_back({base, serial});
+            mappings.push_back({serial, base, static_cast<Word>(~0x0001)});
         } else if ([type isEqualToString:@"MC6821"]) {
             if (device[@"size"] != nil || (address & 3) != 0 || address + 4 > 0x10000) {
-                if (error) *error = configurationError(@"La configuration du MC6821 est invalide.");
+                if (error) *error = configurationError(@"The MC6821 configuration is invalid.");
                 return NO;
             }
             Word base = static_cast<Word>(address);
@@ -313,8 +307,8 @@ public:
         }
     }
 
-    if (!rom) {
-        if (error) *error = configurationError(@"La configuration doit contenir une ROM.");
+    if (roms.empty()) {
+        if (error) *error = configurationError(@"The configuration must contain a ROM.");
         return NO;
     }
 
@@ -323,21 +317,20 @@ public:
     for (const Mapping& mapping : mappings) {
         _cpu->attach(mapping.device, mapping.base, mapping.mask);
     }
-    _ram = std::move(ram);
-    _rom = std::move(rom);
-    _romBase = romBase;
-    _serial = std::move(serial);
+    _rams = std::move(rams);
+    _roms = std::move(roms);
+    _serials = std::move(serials);
     _pias = std::move(pias);
-    if (_serial) {
-        _serial->delegate = self.delegate;
+    for (const auto& entry : _serials) {
+        entry.second->delegate = self.delegate;
     }
     return YES;
 }
 
 - (void)setDelegate:(id<USIMSerialDelegate>)delegate {
     _delegate = delegate;
-    if (_serial) {
-        _serial->delegate = delegate;
+    for (const auto& entry : _serials) {
+        entry.second->delegate = delegate;
     }
 }
 
@@ -372,17 +365,19 @@ public:
 
 - (void)loadROM:(NSData *)romData atAddress:(uint16_t)address {
     const uint8_t *bytes = (const uint8_t *)romData.bytes;
-    if (_rom && address == _romBase) {
-        _rom->replaceContents(bytes, romData.length);
-    } else {
-        NSLog(@"Erreur : aucune ROM configurée à l’adresse $%04X", address);
+    for (const auto& entry : _roms) {
+        if (address == entry.first) {
+            entry.second->replaceContents(bytes, romData.length);
+            return;
+        }
     }
+    NSLog(@"Error: no ROM is configured at address $%04X", address);
 }
 
 - (void)reset {
     _cpu->reset();
-    if (_serial) {
-        _serial->resetReceiver();
+    for (const auto& entry : _serials) {
+        entry.second->resetReceiver();
     }
     for (const auto& entry : _pias) {
         entry.second->reset();
@@ -417,9 +412,12 @@ public:
     }
 }
 
-- (void)receiveSerialByte:(uint8_t)byte {
-    if (_serial) {
-        _serial->receive(byte);
+- (void)receiveSerialByte:(uint8_t)byte atAddress:(uint16_t)address {
+    for (const auto& entry : _serials) {
+        if (entry.first == address) {
+            entry.second->receive(byte);
+            return;
+        }
     }
 }
 
@@ -431,9 +429,12 @@ public:
     NSMutableData *data = [NSMutableData dataWithLength:length];
     uint8_t *buffer = (uint8_t *)data.mutableBytes;
     for (NSUInteger i = 0; i < length; i++) {
-        // Note : éviter de déclencher une lecture destructive sur l'ACIA ($BC01) lors d'un désassemblage
+        // Avoid triggering a destructive read from the ACIA ($BC01) during disassembly.
         uint16_t addr = (uint16_t)(address + i);
-        if (_serial && addr >= _serial->address && addr < _serial->address + 2) {
+        bool isSerialRegister = std::any_of(_serials.begin(), _serials.end(), [addr](const auto& entry) {
+            return addr >= entry.first && addr < entry.first + 2;
+        });
+        if (isSerialRegister) {
             buffer[i] = 0x00;
         } else {
             buffer[i] = _cpu->read(addr);
@@ -443,7 +444,10 @@ public:
 }
 
 - (void)writeByte:(uint8_t)byte atAddress:(uint16_t)address {
-    if (!_serial || address < _serial->address || address >= _serial->address + 2) {
+    bool isSerialRegister = std::any_of(_serials.begin(), _serials.end(), [address](const auto& entry) {
+        return address >= entry.first && address < entry.first + 2;
+    });
+    if (!isSerialRegister) {
         _cpu->write(address, byte);
     }
 }

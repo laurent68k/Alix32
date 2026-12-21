@@ -146,7 +146,7 @@ enum Disassembler6809 {
         return indirect ? "[\(inner)]" : inner
     }
     
-    // Table des opcodes principaux du MC6809
+    // Main MC6809 opcode table
     private static func lookup(page: UInt8, opcode: UInt8) -> (String, Mode)? {
         if page == 0x10 {
             switch opcode {
