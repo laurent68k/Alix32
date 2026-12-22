@@ -3,14 +3,14 @@ PIN   4 =  A12
 PIN   3 =  A13 
 PIN   2 =  A14 
 PIN   1 =  A15 
-PIN  19 = !CSCART 
+PIN  19 = !CSCARD 
 %END
 
 %FIELD
 %END
 
 %EQUATION
-CSCART =>
+CSCARD =>
     !A12 & !A13 & !A14 & A15
 
 %END

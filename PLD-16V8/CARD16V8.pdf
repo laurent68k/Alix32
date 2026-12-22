@@ -1,11 +1,11 @@
-{COMPONENT C:\USERS\LAURE\GIT\REDBOARD6809-2\PLD-16V8\CART16V8.SYM
+{COMPONENT C:\USERS\LAURE\GIT\ALIX32\PLD-16V8\CARD16V8.SYM
 
  {ENVIRONMENT
   {PDIFvrev 3.00}
   {Program "CUPL(WM) Version 5.0a"}
   {DBtype "Schematic"}
   {DBvrev 1.01}
-  {DBtime "Fri May 22 17:28:38 2026 "}
+  {DBtime "Tue Dec 22 10:52:06 2026 "}
   {DBunit "MIL"}
   {DBgrid 10}
   {Lyrstr "WIRES" 1 "BUS" 1 "GATE" 2 "IEEE" 2 "PINFUN" 3 "PINNUM" 1 
@@ -37,7 +37,7 @@
    {P A14 {Pt "INPUT"}{Lq 0}{Ploc 100 80}}
    {P A13 {Pt "INPUT"}{Lq 0}{Ploc 100 60}}
    {P A12 {Pt "INPUT"}{Lq 0}{Ploc 100 40}}
-   {P CSCART' {Pt "INPUT"}{Lq 0}{Ploc 100 20}}
+   {P CSCARD' {Pt "INPUT"}{Lq 0}{Ploc 100 20}}
   }
 
   {PKG
@@ -73,7 +73,7 @@
    {T "A14" 140 80}
    {T "A13" 140 60}
    {T "A12" 140 40}
-   {T "CSCART'" 140 20}
+   {T "CSCARD'" 140 20}
    [Tj "RC"]
    [Ly "DEVICE"]
    [Tj "CT"]
@@ -88,7 +88,7 @@
    {EX
     [Ly "ATTR2"]
     [Ts 12][Tj "CT"][Tr 0][Tm "N"]
-    {At PLD C:\USERS\LAURE\GIT\REDBOARD6809-2\PLD-16V8\CART16V8 190 120}
+    {At PLD C:\USERS\LAURE\GIT\ALIX32\PLD-16V8\CARD16V8 190 120}
    }
   }
  }
@@ -106,7 +106,7 @@
    }
    {N A12
    }
-   {N CSCART'
+   {N CSCARD'
    }
   }
 

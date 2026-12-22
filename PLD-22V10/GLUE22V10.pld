@@ -6,7 +6,7 @@ Designer FAVARD Laurent;
 Company  laurent68k;
 Assembly None;
 Location  France;
-Device   p22v10;
+Device   p22v10c;
 
 /* 
     INPUT PINS: Address bus
