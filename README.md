@@ -110,11 +110,28 @@ Make EKMonitor.bin :
 
 Alix32Mon.bin file produced is ready for your EEPROM burner with the correct size of 16384 bytes for a 16KB chip.
 
+## Schematics ALIX-REV-26-A
+
+First schematic used to make the frist PCB
+Errors in this design are:
+
+- LED BA/BS in wrong direction and are 5mm.
+- Resistors values for BA/BS should be at least 1 or 1.5 KOhms ( Not 470 Ohms) as BA/BS pins can accept 2mA.
+- PCB printed Labels BA/BS are inverted
+- 
+## Schematics ALIX-REV-27-B
+
+Same as the previous schematic but with errors fixed
+
 ## i6809asm
 
 This program is the 6809 assembler running on macOS used to assemble the source code of CocoBasic and EKMonitor. It is derivated from the AS9 of the Grant's page.
 
-I put a copy of this i6809asm executable in each folder CocoBasic and EKMonitor. The i6809 assembler source code is available in my Github. Currently it is adapted to Xcode 16.2.
+I put a copy of this i6809asm executable in each folder CocoBasic and EKMonitor. The i6809asm assembler source code is available in my Github. Currently it is adapted to Xcode 16.2. It's an enhanced version with new directives as
+
+- SPACETO
+- .ifdef, .ifndef, .else, .endif
+
 
 ## EKEmulator: Deprecated
 
