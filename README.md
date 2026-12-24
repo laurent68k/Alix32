@@ -115,10 +115,11 @@ Alix32Mon.bin file produced is ready for your EEPROM burner with the correct siz
 First schematic used to make the frist PCB
 Errors in this design are:
 
-- LED BA/BS in wrong direction and are 5mm.
+- The BA/BS LEDs are oriented the wrong way and measure 5 mm.
 - Resistors values for BA/BS should be at least 1 or 1.5 KOhms ( Not 470 Ohms) as BA/BS pins can accept 2mA.
-- PCB printed Labels BA/BS are inverted
-- 
+- PCB printed Labels BA/BS are inverted due to a bad net naming.
+- A naming error in the schematic about the net VCC from the FTDI module creates an permanently unintended link to the J2 connector. Consequently, the main power connector cannot be used unless the affected track is cut to isolate the FTDI’s power supply. Therefore, for the REV-A version, I have permanently isolated the FTDI’s power supply.
+
 ## Schematics ALIX-REV-27-B
 
 Same as the previous schematic but with errors fixed
